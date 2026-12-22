@@ -7,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading;
 
 namespace BinaryKits.Zpl.Viewer.DownloadedFonts
 {
@@ -118,7 +119,7 @@ namespace BinaryKits.Zpl.Viewer.DownloadedFonts
         /// Draws <paramref name="text"/> with the cell top at <paramref name="top"/> and the pen starting at
         /// <paramref name="x"/>, 1-bit. Returns the advanced width (equal to <see cref="MeasureText"/>).
         /// </summary>
-        public float DrawText(SKCanvas canvas, string text, float x, float top, SKPaint paint, float characterGap = 0)
+        public float DrawText(SKCanvas canvas, string text, float x, float top, SKPaint paint, float characterGap = 0, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(canvas);
             ArgumentNullException.ThrowIfNull(paint);
@@ -134,6 +135,8 @@ namespace BinaryKits.Zpl.Viewer.DownloadedFonts
 
             foreach (Rune rune in text.EnumerateRunes())
             {
+                cancellationToken.ThrowIfCancellationRequested();
+
                 SizedFont font = this.FindGlyph(rune.Value, out float advance);
                 font?.DrawGlyph(canvas, grid, rune.Value, x + pen, baselineY, paint);
 

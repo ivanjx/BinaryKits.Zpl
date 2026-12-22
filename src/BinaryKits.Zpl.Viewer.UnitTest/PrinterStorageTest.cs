@@ -55,6 +55,30 @@ namespace BinaryKits.Zpl.Viewer.UnitTest
         }
 
         [TestMethod]
+        public void FilesGraphicsAndFontsReplaceEachOther()
+        {
+            using PrinterStorage storage = new();
+
+            storage.AddGraphic('r', " a.grf ", new ZplGraphic([0x01], 1));
+            Assert.IsTrue(storage.TryGetGraphic('R', "A.GRF", out ZplGraphic graphic));
+            Assert.AreEqual(8, graphic.Width);
+            Assert.IsEmpty(storage.GetFile('R', "A.GRF"));
+
+            storage.AddFile('R', "A.GRF", [0x02]);
+            Assert.IsFalse(storage.TryGetGraphic('R', "A.GRF", out _));
+            Assert.HasCount(1, storage.GetFile('R', "A.GRF"));
+
+            storage.AddGraphic('R', "A.GRF", new ZplGraphic([0x01], 1));
+            Assert.IsEmpty(storage.GetFile('R', "A.GRF"));
+
+            storage.AddFont('R', "A.GRF", CreateFont());
+            Assert.IsFalse(storage.TryGetGraphic('R', "A.GRF", out _));
+
+            storage.AddGraphic('R', "A.GRF", new ZplGraphic([0x01], 1));
+            Assert.IsFalse(storage.TryGetFont('R', "A.GRF", out _));
+        }
+
+        [TestMethod]
         public void ReplacingAFontDisposesItOnlyWhenOwned()
         {
             using PrinterStorage storage = new();
@@ -142,6 +166,25 @@ namespace BinaryKits.Zpl.Viewer.UnitTest
 
             CollectionAssert.AreEqual(new[] { "E:EXT.TTF" }, storage.GetFontLinks("E:BASE.TTF").ToArray());
             Assert.IsEmpty(storage.GetFontLinks("E:BASES.TTF"));
+        }
+
+        [TestMethod]
+        [DataRow("E:*", "E:BASE.TTF", true)]
+        [DataRow("*", "E:BASE.TTF", true)]
+        [DataRow("*.TTF", "E:BASE.TTF", true)]
+        [DataRow("E:*A*E.TTF", "E:BASE.TTF", true)]
+        [DataRow("E:*SE.T*", "E:BASE.TTF", true)]
+        [DataRow("E:**BASE.TTF*", "E:BASE.TTF", true)]
+        [DataRow("E:*AS.TTF", "E:BASE.TTF", false)]
+        [DataRow("E:*.TT", "E:BASE.TTF", false)]
+        [DataRow("*?BASE.TTF", "BASE.TTF", false)]
+        public void WildcardLinks(string pattern, string font, bool isLinked)
+        {
+            using PrinterStorage storage = new();
+
+            storage.SetFontLink("E:EXT.TTF", pattern, true);
+
+            Assert.HasCount(isLinked ? 1 : 0, storage.GetFontLinks(font));
         }
 
         [TestMethod]

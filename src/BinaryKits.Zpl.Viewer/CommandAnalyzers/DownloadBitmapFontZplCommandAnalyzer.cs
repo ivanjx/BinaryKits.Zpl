@@ -15,11 +15,14 @@ namespace BinaryKits.Zpl.Viewer.CommandAnalyzers
         ///<inheritdoc/>
         public override ZplElementBase Analyze(string zplCommand, VirtualPrinter virtualPrinter, IPrinterStorage printerStorage)
         {
-            if (!ZplBitmapFontParser.TryParse(zplCommand, out PrinterObjectName name, out ZplDownloadedBitmapFont font, out string error))
+            int remainingBytes = virtualPrinter.RemainingDecodedBytes;
+
+            if (!ZplBitmapFontParser.TryParse(zplCommand, ref remainingBytes, out PrinterObjectName name, out ZplDownloadedBitmapFont font, out string error))
             {
                 throw new FormatException($"Invalid ~DB font: {error}");
             }
 
+            virtualPrinter.AddDecodedBytes(virtualPrinter.RemainingDecodedBytes - remainingBytes);
             printerStorage.AddFont(name.Device, name.Name, font);
 
             return null;

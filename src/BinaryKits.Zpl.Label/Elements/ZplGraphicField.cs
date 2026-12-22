@@ -13,6 +13,12 @@ namespace BinaryKits.Zpl.Label.Elements
         public int BytesPerRow { get; private set; }
         public string Data { get; private set; }
 
+        /// <summary>
+        /// Decoded <see cref="Data"/>: rows of <see cref="BytesPerRow"/> bytes, the first dot in the highest bit.
+        /// <see langword="null"/> unless the field was analyzed.
+        /// </summary>
+        public byte[] RawData { get; private set; }
+
         public ZplGraphicField(
             int positionX,
             int positionY,
@@ -22,7 +28,8 @@ namespace BinaryKits.Zpl.Label.Elements
             string data,
             bool bottomToTop = false,
             bool useDefaultPosition = false,
-            char compressionType = 'A')
+            char compressionType = 'A',
+            byte[] rawData = null)
             : base(positionX, positionY, bottomToTop, useDefaultPosition)
         {
             CompressionType = compressionType;
@@ -30,6 +37,7 @@ namespace BinaryKits.Zpl.Label.Elements
             GraphicFieldCount = graphicFieldCount;
             BytesPerRow = bytesPerRow;
             Data = data;
+            RawData = rawData;
         }
 
         /// <summary>

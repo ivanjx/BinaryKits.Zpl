@@ -31,7 +31,7 @@ namespace BinaryKits.Zpl.Viewer.CommandAnalyzers
             FieldOrientation fieldOrientation = this.ConvertFieldOrientation(zplDataParts[0], virtualPrinter);
 
             int height = virtualPrinter.BarcodeInfo.Height;
-            if (zplDataParts.Length > 1 && int.TryParse(zplDataParts[1], out tmpint))
+            if (zplDataParts.Length > 1 && TryParseNumber(zplDataParts[1], out tmpint))
             {
                 height = tmpint;
             }
@@ -47,19 +47,19 @@ namespace BinaryKits.Zpl.Viewer.CommandAnalyzers
             }
 
             int securityLevel = 0;
-            if (zplDataParts.Length > 2 && int.TryParse(zplDataParts[2], out tmpint))
+            if (zplDataParts.Length > 2 && TryParseNumber(zplDataParts[2], out tmpint))
             {
                 securityLevel = tmpint;
             }
 
             int? columns = null;
-            if (zplDataParts.Length > 3 && int.TryParse(zplDataParts[3], out tmpint))
+            if (zplDataParts.Length > 3 && TryParseNumber(zplDataParts[3], out tmpint))
             {
                 columns = tmpint;
             }
 
             int? rows = null;
-            if (zplDataParts.Length > 4 && int.TryParse(zplDataParts[4], out tmpint))
+            if (zplDataParts.Length > 4 && TryParseNumber(zplDataParts[4], out tmpint))
             {
                 rows = tmpint;
             }

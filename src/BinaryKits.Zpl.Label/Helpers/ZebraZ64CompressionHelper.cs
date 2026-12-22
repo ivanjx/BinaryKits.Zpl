@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Buffers;
 using System.IO;
 using System.IO.Compression;
 using System.Runtime.CompilerServices;
@@ -64,6 +65,18 @@ namespace BinaryKits.Zpl.Label.Helpers
         /// <param name="bytes"></param>
         public static bool TryUncompress(string hexData, bool verifyCrc, out byte[] bytes)
         {
+            return TryUncompress(hexData, verifyCrc, int.MaxValue, out bytes);
+        }
+
+        /// <summary>
+        /// Decodes <c>:Z64:data:crc</c>, or returns <see langword="false"/> when the text is not in that format.
+        /// </summary>
+        /// <param name="hexData">Z64 encoded data</param>
+        /// <param name="verifyCrc">Check the CRC-16/CCITT-XMODEM of the Base64 text; throws <see cref="FormatException"/> on mismatch</param>
+        /// <param name="maxLength">Decoding stops when there are more bytes</param>
+        /// <param name="bytes"><see langword="null"/> when there are more than <paramref name="maxLength"/> bytes</param>
+        public static bool TryUncompress(string hexData, bool verifyCrc, int maxLength, out byte[] bytes)
+        {
             if (!WrappedDataHelper.TryParse(hexData, Header, out var base64, out var crcHex))
             {
                 bytes = null;
@@ -79,7 +92,26 @@ namespace BinaryKits.Zpl.Label.Helpers
             using (var decompressor = new ZLibStream(inputStream, CompressionMode.Decompress))
             using (var outputStream = new MemoryStream())
             {
-                decompressor.CopyTo(outputStream);
+                var buffer = ArrayPool<byte>.Shared.Rent(64 * 1024);
+                try
+                {
+                    int count;
+                    while ((count = decompressor.Read(buffer, 0, buffer.Length)) > 0)
+                    {
+                        if (count > maxLength - outputStream.Length)
+                        {
+                            bytes = null;
+                            return true;
+                        }
+
+                        outputStream.Write(buffer, 0, count);
+                    }
+                }
+                finally
+                {
+                    ArrayPool<byte>.Shared.Return(buffer);
+                }
+
                 bytes = outputStream.ToArray();
                 return true;
             }

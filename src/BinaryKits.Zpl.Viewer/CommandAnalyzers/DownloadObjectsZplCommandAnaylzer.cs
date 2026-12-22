@@ -49,7 +49,8 @@ namespace BinaryKits.Zpl.Viewer.CommandAnalyzers
             _ = int.TryParse(parts[4].Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out int bytesPerRow);
 
             // ACS only exists for graphics (GRF rows)
-            byte[] data = ZplDownloadData.Decode(parts[5], byteCount, bytesPerRow, allowAcs: extensionCode == "G" && format == "A", legacyZeros: false);
+            byte[] data = ZplDownloadData.Decode(parts[5], byteCount, virtualPrinter.RemainingDecodedBytes, bytesPerRow, allowAcs: extensionCode == "G" && format == "A", legacyZeros: false);
+            virtualPrinter.AddDecodedBytes(data.Length);
 
             if (extensionCode == "T")
             {

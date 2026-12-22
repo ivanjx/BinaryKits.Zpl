@@ -57,7 +57,7 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                 {
                     using (downloadedText)
                     {
-                        return this.DrawDownloadedFieldBlock(fieldBlock, downloadedText, currentPosition, paragraphs);
+                        return this.DrawDownloadedFieldBlock(fieldBlock, options, downloadedText, currentPosition, paragraphs);
                     }
                 }
 
@@ -187,6 +187,8 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
 
                     foreach (WrappedTextLine wrappedLine in textLines)
                     {
+                        options.CancellationToken.ThrowIfCancellationRequested();
+
                         string textLine = wrappedLine.Text;
                         int visibleLineIndex = Math.Min(lineIndex, Math.Max(fieldBlock.MaxLineCount - 1, 0));
                         float lineY = y + visibleLineIndex * lineHeight;
@@ -341,6 +343,7 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
         /// </summary>
         private SKPoint DrawDownloadedFieldBlock(
             ZplFieldBlock fieldBlock,
+            DrawerOptions options,
             ZplDownloadedFontText text,
             SKPoint currentPosition,
             IReadOnlyList<string> paragraphs)
@@ -384,7 +387,7 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                     lineHeight,
                     maxLineCount,
                     value => text.MeasureText(value),
-                    (value, lineX, lineY) => text.DrawText(this.skCanvas, value, lineX, lineY, paint));
+                    (value, lineX, lineY) => text.DrawText(this.skCanvas, value, lineX, lineY, paint, cancellationToken: options.CancellationToken));
 
                 return this.CalculateNextDefaultPosition(
                     fieldBlock.PositionX,

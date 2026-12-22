@@ -16,7 +16,7 @@ namespace BinaryKits.Zpl.Viewer.CommandAnalyzers
             FieldOrientation fieldOrientation = this.ConvertFieldOrientation(zplDataParts[0], virtualPrinter);
 
             int height = virtualPrinter.BarcodeInfo.Height;
-            if (zplDataParts.Length > 1 && int.TryParse(zplDataParts[1], out int tmpint))
+            if (zplDataParts.Length > 1 && TryParseNumber(zplDataParts[1], out int tmpint))
             {
                 height = tmpint;
             }

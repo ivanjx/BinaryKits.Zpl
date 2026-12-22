@@ -65,7 +65,7 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                 {
                     using (downloadedText)
                     {
-                        return this.DrawDownloadedTextField(textField, downloadedText, currentPosition, displayText, x, y);
+                        return this.DrawDownloadedTextField(textField, options, downloadedText, currentPosition, displayText, x, y);
                     }
                 }
 
@@ -195,6 +195,7 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
         /// </summary>
         private SKPoint DrawDownloadedTextField(
             ZplTextField textField,
+            DrawerOptions options,
             ZplDownloadedFontText text,
             SKPoint currentPosition,
             string displayText,
@@ -254,12 +255,12 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                 {
                     for (int i = 0; i < characters.Count; i++)
                     {
-                        text.DrawText(this.skCanvas, characters[i], drawX, topY + i * (cellHeight + characterGap), paint);
+                        text.DrawText(this.skCanvas, characters[i], drawX, topY + i * (cellHeight + characterGap), paint, cancellationToken: options.CancellationToken);
                     }
                 }
                 else
                 {
-                    text.DrawText(this.skCanvas, displayText, drawX, topY, paint, characterGap);
+                    text.DrawText(this.skCanvas, displayText, drawX, topY, paint, characterGap, options.CancellationToken);
                 }
 
                 // The next default position continues on the baseline after the text

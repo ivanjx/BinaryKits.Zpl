@@ -41,6 +41,9 @@ namespace BinaryKits.Zpl.Label.Helpers
                         return true;
                     }
                 }
+
+                // Later headers before the white space have the same colons, so they fail too
+                text = text.Slice(data.Length);
             }
 
             base64 = default;

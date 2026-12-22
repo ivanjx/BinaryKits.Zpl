@@ -22,12 +22,12 @@ namespace BinaryKits.Zpl.Viewer.CommandAnalyzers
             }
 
             int tmpint;
-            if (zplDataParts.Length > 1 && int.TryParse(zplDataParts[1], out tmpint))
+            if (zplDataParts.Length > 1 && TryParseNumber(zplDataParts[1], out tmpint))
             {
                 position = tmpint;
             }
 
-            if (zplDataParts.Length > 2 && int.TryParse(zplDataParts[2], out tmpint))
+            if (zplDataParts.Length > 2 && TryParseNumber(zplDataParts[2], out tmpint))
             {
                 total = tmpint;
             }

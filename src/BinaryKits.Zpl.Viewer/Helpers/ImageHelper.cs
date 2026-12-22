@@ -12,20 +12,22 @@ namespace BinaryKits.Zpl.Viewer.Helpers
         /// <param name="dataHex">Hex, <c>:Z64:</c>, <c>:B64:</c> or ACS data</param>
         /// <param name="bytesPerRow">Row length for ACS</param>
         /// <param name="verifyCrc">Check the CRC of <c>:Z64:</c>/<c>:B64:</c> data; throws <see cref="System.FormatException"/> on mismatch</param>
-        public static byte[] GetImageBytes(string dataHex, int bytesPerRow, bool verifyCrc = false)
+        /// <param name="maxLength">Decoding stops when there are more bytes</param>
+        /// <returns><c>null</c> when there are more than <paramref name="maxLength"/> bytes</returns>
+        public static byte[] GetImageBytes(string dataHex, int bytesPerRow, int maxLength, bool verifyCrc = false)
         {
-            if (ZebraZ64CompressionHelper.TryUncompress(dataHex, verifyCrc, out byte[] bytes)
-                || ZebraB64CompressionHelper.TryUncompress(dataHex, verifyCrc, out bytes))
+            if (ZebraZ64CompressionHelper.TryUncompress(dataHex, verifyCrc, maxLength, out byte[] bytes)
+                || ZebraB64CompressionHelper.TryUncompress(dataHex, verifyCrc, maxLength, out bytes))
             {
                 return bytes;
             }
 
             if (IsHex(dataHex))
             {
-                return dataHex.ToBytesFromHex();
+                return dataHex.Length / 2 > maxLength ? null : dataHex.ToBytesFromHex();
             }
 
-            return ZebraACSCompressionHelper.UncompressToBytes(dataHex, bytesPerRow);
+            return bytesPerRow > maxLength ? null : ZebraACSCompressionHelper.UncompressToBytes(dataHex, bytesPerRow, maxLength);
         }
 
         /// <summary>

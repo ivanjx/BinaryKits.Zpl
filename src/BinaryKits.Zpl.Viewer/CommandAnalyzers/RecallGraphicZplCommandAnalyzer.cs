@@ -32,8 +32,8 @@ namespace BinaryKits.Zpl.Viewer.CommandAnalyzers
             {
                 char storageDevice = commandMatch.Groups[1].Success ? commandMatch.Groups[1].Value[0] : 'R';
                 string imageName = commandMatch.Groups[2].Value;
-                int magnificationFactorX = commandMatch.Groups[3].Success ? int.Parse(commandMatch.Groups[3].Value) : 1;
-                int magnificationFactorY = commandMatch.Groups[4].Success ? int.Parse(commandMatch.Groups[4].Value) : 1;
+                int magnificationFactorX = TryParseNumber(commandMatch.Groups[3].Value, out int tmpint) ? tmpint : 1;
+                int magnificationFactorY = TryParseNumber(commandMatch.Groups[4].Value, out tmpint) ? tmpint : 1;
 
                 return new ZplRecallGraphic(x, y, storageDevice, imageName, magnificationFactorX, magnificationFactorY, bottomToTop, useDefaultPosition);
             }

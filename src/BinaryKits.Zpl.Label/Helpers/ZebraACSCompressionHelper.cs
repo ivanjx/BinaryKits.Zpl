@@ -176,6 +176,65 @@ namespace BinaryKits.Zpl.Label.Helpers
         }
 
         /// <summary>
+        /// Uncompress data to raw bytes
+        /// </summary>
+        /// <param name="compressedHexData"></param>
+        /// <param name="bytesPerRow"></param>
+        /// <param name="maxLength"></param>
+        /// <returns><see langword="null"/> when there are more than <paramref name="maxLength"/> bytes, before they are uncompressed</returns>
+        public static byte[] UncompressToBytes(string compressedHexData, int bytesPerRow, int maxLength)
+        {
+            return GetHexLength(compressedHexData, bytesPerRow * 2) > maxLength * 2L
+                ? null
+                : UncompressToBytes(compressedHexData, bytesPerRow);
+        }
+
+        /// <summary>
+        /// Number of uncompressed characters without the line breaks; at least that many for invalid data
+        /// </summary>
+        private static long GetHexLength(string compressedHexData, int chunkSize)
+        {
+            long length = 0;
+            long lineIndex = 0;
+            long totalCount = 0;
+
+            foreach (var c in compressedHexData)
+            {
+                if (c == ':')
+                {
+                    length += chunkSize;
+                }
+                else if (c == ',' || c == '!')
+                {
+                    length += Math.Max(0, chunkSize - lineIndex);
+                    lineIndex = 0;
+                }
+                else if (c >= 'G' && c <= 'Y')
+                {
+                    totalCount += c - 'G' + 1;
+                }
+                else if (c >= 'g' && c <= 'z')
+                {
+                    totalCount += (c - 'g' + 1) * CompressionBlockCount;
+                }
+                else
+                {
+                    totalCount = Math.Max(1, totalCount);
+                    length += totalCount;
+                    lineIndex += totalCount;
+                    totalCount = 0;
+
+                    if (lineIndex == chunkSize)
+                    {
+                        lineIndex = 0;
+                    }
+                }
+            }
+
+            return length;
+        }
+
+        /// <summary>
         /// Uncompress to hex data with a line break after every row
         /// </summary>
         /// <returns>Buffer of the shared pool, which the caller returns</returns>

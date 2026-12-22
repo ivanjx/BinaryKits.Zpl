@@ -24,7 +24,7 @@ namespace BinaryKits.Zpl.Viewer.CommandAnalyzers
             char escapeSequence = '~';
             int? aspectRatio = null;
 
-            if (zplDataParts.Length > 1 && int.TryParse(zplDataParts[1], out tmpint))
+            if (zplDataParts.Length > 1 && TryParseNumber(zplDataParts[1], out tmpint))
             {
                 height = tmpint;
             }
@@ -34,17 +34,17 @@ namespace BinaryKits.Zpl.Viewer.CommandAnalyzers
                 qualityLevel = this.ConvertQualityLevel(zplDataParts[2]);
             }
 
-            if (zplDataParts.Length > 3 && int.TryParse(zplDataParts[3], out tmpint))
+            if (zplDataParts.Length > 3 && TryParseNumber(zplDataParts[3], out tmpint))
             {
                 columns = tmpint;
             }
 
-            if (zplDataParts.Length > 4 && int.TryParse(zplDataParts[4], out tmpint))
+            if (zplDataParts.Length > 4 && TryParseNumber(zplDataParts[4], out tmpint))
             {
                 rows = tmpint;
             }
 
-            if (zplDataParts.Length > 5 && int.TryParse(zplDataParts[5], out tmpint))
+            if (zplDataParts.Length > 5 && TryParseNumber(zplDataParts[5], out tmpint))
             {
                 format = tmpint;
             }
@@ -54,7 +54,7 @@ namespace BinaryKits.Zpl.Viewer.CommandAnalyzers
                 escapeSequence = zplDataParts[6][0];
             }
 
-            if (zplDataParts.Length > 7 && int.TryParse(zplDataParts[7], out tmpint))
+            if (zplDataParts.Length > 7 && TryParseNumber(zplDataParts[7], out tmpint))
             {
                 aspectRatio = tmpint;
             }

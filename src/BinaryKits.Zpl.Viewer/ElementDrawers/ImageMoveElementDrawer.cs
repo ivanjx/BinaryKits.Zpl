@@ -21,6 +21,11 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
         {
             if (element is ZplImageMove imageMove)
             {
+                if (this.printerStorage.TryGetGraphic(imageMove.StorageDevice, imageMove.ObjectName, out ZplGraphic graphic))
+                {
+                    return this.DrawImage(graphic.Image, imageMove, currentPosition);
+                }
+
                 byte[] imageData = this.printerStorage.GetFile(imageMove.StorageDevice, imageMove.ObjectName);
 
                 if (imageData.Length == 0)
@@ -28,33 +33,39 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                     return currentPosition;
                 }
 
-                using SKBitmap image = SKBitmap.Decode(imageData);
+                using SKBitmap bitmap = SKBitmap.Decode(imageData);
+                using SKImage image = SKImage.FromBitmap(bitmap);
 
-                float x = imageMove.PositionX;
-                float y = imageMove.PositionY;
-
-                if (imageMove.UseDefaultPosition)
-                {
-                    x = currentPosition.X;
-                    y = currentPosition.Y;
-                }
-
-                bool useFieldTypeset = imageMove.FieldTypeset != null;
-                if (useFieldTypeset)
-                {
-                    y -= image.Height;
-                    if (y < 0)
-                    {
-                        y = 0;
-                    }
-                }
-
-                this.skCanvas.DrawBitmap(image, x, y, SKSamplingOptions.Default);
-
-                return this.CalculateNextDefaultPosition(x, y, image.Width, image.Height, imageMove.FieldOrigin != null, Label.FieldOrientation.Normal, currentPosition);
+                return this.DrawImage(image, imageMove, currentPosition);
             }
 
             return currentPosition;
+        }
+
+        private SKPoint DrawImage(SKImage image, ZplImageMove imageMove, SKPoint currentPosition)
+        {
+            float x = imageMove.PositionX;
+            float y = imageMove.PositionY;
+
+            if (imageMove.UseDefaultPosition)
+            {
+                x = currentPosition.X;
+                y = currentPosition.Y;
+            }
+
+            if (imageMove.FieldTypeset != null)
+            {
+                y -= image.Height;
+                if (y < 0)
+                {
+                    y = 0;
+                }
+            }
+
+            using SKPaint paint = new();
+            this.skCanvas.DrawImage(image, x, y, SKSamplingOptions.Default, paint);
+
+            return this.CalculateNextDefaultPosition(x, y, image.Width, image.Height, imageMove.FieldOrigin != null, FieldOrientation.Normal, currentPosition);
         }
     }
 }

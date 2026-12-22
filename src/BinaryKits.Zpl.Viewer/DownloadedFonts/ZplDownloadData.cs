@@ -38,12 +38,18 @@ namespace BinaryKits.Zpl.Viewer.DownloadedFonts
         /// Decodes a download payload: whitespace is skipped; <c>:Z64:</c>/<c>:B64:</c> need a valid CRC-16; otherwise
         /// hex, with ACS when <paramref name="allowAcs"/>. <paramref name="legacyZeros"/> reads <c>O</c> as <c>0</c>
         /// when the data is hex apart from that. Throws <see cref="FormatException"/> unless exactly
-        /// <paramref name="expectedBytes"/> bytes are decoded.
+        /// <paramref name="expectedBytes"/> bytes are decoded, and for more than <paramref name="maxBytes"/>.
         /// </summary>
-        public static byte[] Decode(string source, long expectedBytes, int bytesPerRow, bool allowAcs, bool legacyZeros)
+        public static byte[] Decode(string source, long expectedBytes, int maxBytes, int bytesPerRow, bool allowAcs, bool legacyZeros)
         {
+            if (expectedBytes > maxBytes)
+            {
+                throw new FormatException($"{expectedBytes} bytes are more than the {maxBytes} bytes that are left for downloads.");
+            }
+
             string data = RemoveWhitespace(source);
             byte[] bytes;
+            int maxLength = (int)expectedBytes;
 
             try
             {
@@ -54,7 +60,7 @@ namespace BinaryKits.Zpl.Viewer.DownloadedFonts
                         throw new FormatException("B64/Z64 data must end with a hexadecimal CRC.");
                     }
 
-                    bytes = ImageHelper.GetImageBytes(data, bytesPerRow, verifyCrc: true);
+                    bytes = ImageHelper.GetImageBytes(data, bytesPerRow, maxLength, verifyCrc: true);
                 }
                 else
                 {
@@ -72,7 +78,7 @@ namespace BinaryKits.Zpl.Viewer.DownloadedFonts
                         throw new FormatException("Data must be hexadecimal, B64 or Z64 encoded.");
                     }
 
-                    bytes = data.Length == 0 ? [] : ImageHelper.GetImageBytes(data, bytesPerRow);
+                    bytes = data.Length == 0 ? [] : ImageHelper.GetImageBytes(data, bytesPerRow, maxLength);
                 }
             }
             catch (FormatException)
@@ -82,6 +88,11 @@ namespace BinaryKits.Zpl.Viewer.DownloadedFonts
             catch (Exception exception)
             {
                 throw new FormatException($"Data cannot be decoded: {exception.Message}", exception);
+            }
+
+            if (bytes == null)
+            {
+                throw new FormatException($"Expected {expectedBytes} bytes but there are more.");
             }
 
             if (bytes.Length != expectedBytes)

@@ -49,6 +49,18 @@ namespace BinaryKits.Zpl.Label.Helpers
         /// <param name="bytes"></param>
         public static bool TryUncompress(string hexData, bool verifyCrc, out byte[] bytes)
         {
+            return TryUncompress(hexData, verifyCrc, int.MaxValue, out bytes);
+        }
+
+        /// <summary>
+        /// Decodes <c>:B64:data:crc</c>, or returns <see langword="false"/> when the text is not in that format.
+        /// </summary>
+        /// <param name="hexData">B64 encoded data</param>
+        /// <param name="verifyCrc">Check the CRC-16/CCITT-XMODEM of the Base64 text; throws <see cref="FormatException"/> on mismatch</param>
+        /// <param name="maxLength">Longer data is not decoded</param>
+        /// <param name="bytes"><see langword="null"/> when there are more than <paramref name="maxLength"/> bytes</param>
+        public static bool TryUncompress(string hexData, bool verifyCrc, int maxLength, out byte[] bytes)
+        {
             if (!WrappedDataHelper.TryParse(hexData, Header, out var base64, out var crcHex))
             {
                 bytes = null;
@@ -60,7 +72,19 @@ namespace BinaryKits.Zpl.Label.Helpers
                 WrappedDataHelper.VerifyCrc(base64, crcHex);
             }
 
+            // Up to 2 bytes are padding
+            if (base64.Length / 4 * 3L - 2 > maxLength)
+            {
+                bytes = null;
+                return true;
+            }
+
             bytes = ByteHelper.FromBase64(base64);
+            if (bytes.Length > maxLength)
+            {
+                bytes = null;
+            }
+
             return true;
         }
     }

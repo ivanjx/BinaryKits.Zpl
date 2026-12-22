@@ -34,12 +34,12 @@ namespace BinaryKits.Zpl.Viewer.CommandAnalyzers
                 }
             }
 
-            if (zplDataParts.Length > 1 && int.TryParse(zplDataParts[1], out tmpint))
+            if (zplDataParts.Length > 1 && TryParseNumber(zplDataParts[1], out tmpint))
             {
                 fontHeight = tmpint;
             }
 
-            if (zplDataParts.Length > 2 && int.TryParse(zplDataParts[2], out tmpint))
+            if (zplDataParts.Length > 2 && TryParseNumber(zplDataParts[2], out tmpint))
             {
                 fontWidth = tmpint;
             }

@@ -87,7 +87,7 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                         rightJustified,
                         lineIndex => MathF.Round(lineIndex * downloadedText.CellHeight, MidpointRounding.AwayFromZero),
                         value => downloadedText.MeasureText(value),
-                        (line, lineX, lineTop) => downloadedText.DrawText(this.skCanvas, line, lineX, lineTop, paint),
+                        (line, lineX, lineTop) => downloadedText.DrawText(this.skCanvas, line, lineX, lineTop, paint, cancellationToken: options.CancellationToken),
                         currentPosition);
                 }
 

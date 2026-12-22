@@ -8,7 +8,6 @@ using SkiaSharp;
 
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Runtime.InteropServices;
 
 namespace BinaryKits.Zpl.Viewer
@@ -156,13 +155,15 @@ namespace BinaryKits.Zpl.Viewer
 
             foreach (ZplElementBase element in elements)
             {
+                this.drawerOptions.CancellationToken.ThrowIfCancellationRequested();
+
                 if (element is ZplChangeInternationalFont changeFont)
                 {
                     internationalFont = changeFont.InternationalFont;
                     continue;
                 }
 
-                IElementDrawer drawer = this.elementDrawers.SingleOrDefault(o => o.CanDraw(element));
+                IElementDrawer drawer = Array.Find(this.elementDrawers, o => o.CanDraw(element));
                 if (drawer == null)
                 {
                     continue;
@@ -184,7 +185,7 @@ namespace BinaryKits.Zpl.Viewer
                     drawer.Prepare(this.printerStorage, skCanvas);
                     currentDefaultPosition = drawer.Draw(element, this.drawerOptions, currentDefaultPosition, internationalFont, printDensityDpmm);
                 }
-                catch (Exception ex)
+                catch (Exception ex) when (ex is not OperationCanceledException)
                 {
                     if (element is ZplBarcode barcodeElement)
                         logger.LogError(ex, $"Error on zpl element \"{barcodeElement.Content}\": {ex.Message}");

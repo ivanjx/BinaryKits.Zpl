@@ -21,12 +21,12 @@ namespace BinaryKits.Zpl.Viewer.CommandAnalyzers
 
             // An omitted or 0 dimension takes the ^CF value; when that is unset too it stays 0 and the drawer
             // derives it from the other dimension or the GS matrix
-            if (zplDataParts.Length > 1 && int.TryParse(zplDataParts[1], out tmpint) && tmpint > 0)
+            if (zplDataParts.Length > 1 && TryParseNumber(zplDataParts[1], out tmpint) && tmpint > 0)
             {
                 height = tmpint;
             }
 
-            if (zplDataParts.Length > 2 && int.TryParse(zplDataParts[2], out tmpint) && tmpint > 0)
+            if (zplDataParts.Length > 2 && TryParseNumber(zplDataParts[2], out tmpint) && tmpint > 0)
             {
                 width = tmpint;
             }

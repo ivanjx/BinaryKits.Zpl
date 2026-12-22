@@ -2,7 +2,6 @@ using BinaryKits.Zpl.Viewer.DownloadedFonts;
 
 using System;
 using System.Collections.Generic;
-using System.Text.RegularExpressions;
 
 namespace BinaryKits.Zpl.Viewer
 {
@@ -12,6 +11,7 @@ namespace BinaryKits.Zpl.Viewer
 
         private readonly object sync = new();
         private readonly Dictionary<string, byte[]> files = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, ZplGraphic> graphics = new(StringComparer.Ordinal);
         private readonly Dictionary<string, StoredFont> fonts = new(StringComparer.Ordinal);
 
         // Insertion order of the bases matters for wildcard lookup order
@@ -27,6 +27,7 @@ namespace BinaryKits.Zpl.Viewer
             {
                 ObjectDisposedException.ThrowIf(this.disposed, this);
 
+                this.RemoveGraphic(key);
                 this.RemoveFont(key);
                 this.files[key] = data;
             }
@@ -42,6 +43,38 @@ namespace BinaryKits.Zpl.Viewer
             }
         }
 
+        public void AddGraphic(char storageDevice, string fileName, ZplGraphic graphic)
+        {
+            ArgumentNullException.ThrowIfNull(graphic);
+
+            string key = GetKey(storageDevice, fileName);
+
+            lock (this.sync)
+            {
+                ObjectDisposedException.ThrowIf(this.disposed, this);
+
+                this.files.Remove(key);
+                this.RemoveFont(key);
+
+                if (this.graphics.TryGetValue(key, out ZplGraphic previous) && !ReferenceEquals(previous, graphic))
+                {
+                    previous.Dispose();
+                }
+
+                this.graphics[key] = graphic;
+            }
+        }
+
+        public bool TryGetGraphic(char storageDevice, string fileName, out ZplGraphic graphic)
+        {
+            string key = GetKey(storageDevice, fileName);
+
+            lock (this.sync)
+            {
+                return this.graphics.TryGetValue(key, out graphic);
+            }
+        }
+
         public void AddFont(char storageDevice, string fileName, ZplDownloadedFont font, bool ownsFont = true)
         {
             ArgumentNullException.ThrowIfNull(font);
@@ -53,6 +86,7 @@ namespace BinaryKits.Zpl.Viewer
                 ObjectDisposedException.ThrowIf(this.disposed, this);
 
                 this.files.Remove(key);
+                this.RemoveGraphic(key);
 
                 if (this.fonts.TryGetValue(key, out StoredFont previous) && !ReferenceEquals(previous.Font, font))
                 {
@@ -162,12 +196,26 @@ namespace BinaryKits.Zpl.Viewer
                     stored.DisposeIfOwned();
                 }
 
+                foreach (ZplGraphic graphic in this.graphics.Values)
+                {
+                    graphic.Dispose();
+                }
+
                 this.fonts.Clear();
+                this.graphics.Clear();
                 this.files.Clear();
                 this.fontLinks.Clear();
             }
 
             GC.SuppressFinalize(this);
+        }
+
+        private void RemoveGraphic(string key)
+        {
+            if (this.graphics.Remove(key, out ZplGraphic previous))
+            {
+                previous.Dispose();
+            }
         }
 
         private void RemoveFont(string key)
@@ -201,8 +249,36 @@ namespace BinaryKits.Zpl.Viewer
 
         private static bool WildcardMatches(string pattern, string value)
         {
-            string regex = "^" + Regex.Escape(pattern).Replace(@"\*", ".*").Replace(@"\?", ".") + "$";
-            return Regex.IsMatch(value, regex, RegexOptions.CultureInvariant);
+            int patternIndex = 0;
+            int valueIndex = 0;
+            int lastStar = -1;
+            int lastStarValueIndex = 0;
+
+            while (valueIndex < value.Length)
+            {
+                if (patternIndex < pattern.Length && pattern[patternIndex] == '*')
+                {
+                    lastStar = patternIndex++;
+                    lastStarValueIndex = valueIndex;
+                }
+                else if (patternIndex < pattern.Length && (pattern[patternIndex] == '?' || pattern[patternIndex] == value[valueIndex]))
+                {
+                    patternIndex++;
+                    valueIndex++;
+                }
+                else if (lastStar >= 0)
+                {
+                    // The last * takes one character more
+                    patternIndex = lastStar + 1;
+                    valueIndex = ++lastStarValueIndex;
+                }
+                else
+                {
+                    return false;
+                }
+            }
+
+            return pattern.AsSpan(patternIndex).TrimStart('*').IsEmpty;
         }
 
         private readonly record struct StoredFont(ZplDownloadedFont Font, bool Owned)

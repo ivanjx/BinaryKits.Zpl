@@ -1,6 +1,8 @@
 ﻿using BinaryKits.Zpl.Label;
 using BinaryKits.Zpl.Label.Elements;
 
+using System;
+
 namespace BinaryKits.Zpl.Viewer.CommandAnalyzers
 {
     public class ScalableBitmappedFontZplCommandAnalyzer : ZplCommandAnalyzerBase
@@ -11,7 +13,7 @@ namespace BinaryKits.Zpl.Viewer.CommandAnalyzers
         public override bool CanAnalyze(string zplLine)
         {
             // ^A@ selects a font by name and has its own analyzer
-            return base.CanAnalyze(zplLine) && !zplLine.StartsWith("^A@");
+            return base.CanAnalyze(zplLine) && !zplLine.StartsWith("^A@", StringComparison.Ordinal);
         }
 
         ///<inheritdoc/>
@@ -38,12 +40,12 @@ namespace BinaryKits.Zpl.Viewer.CommandAnalyzers
 
             // An omitted or 0 dimension takes the ^CF value; when that is unset too it stays 0 and the drawers
             // derive it from the other dimension or the font matrix
-            if (zplDataParts.Length > 1 && int.TryParse(zplDataParts[1], out tmpint) && tmpint > 0)
+            if (zplDataParts.Length > 1 && TryParseNumber(zplDataParts[1], out tmpint) && tmpint > 0)
             {
                 fontHeight = tmpint;
             }
 
-            if (zplDataParts.Length > 2 && int.TryParse(zplDataParts[2], out tmpint) && tmpint > 0)
+            if (zplDataParts.Length > 2 && TryParseNumber(zplDataParts[2], out tmpint) && tmpint > 0)
             {
                 fontWidth = tmpint;
             }

@@ -21,6 +21,11 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
         {
             if (element is ZplRecallGraphic recallGraphic)
             {
+                if (this.printerStorage.TryGetGraphic(recallGraphic.StorageDevice, recallGraphic.ImageName, out ZplGraphic graphic))
+                {
+                    return this.DrawImage(graphic.Image, recallGraphic, currentPosition);
+                }
+
                 byte[] imageData = this.printerStorage.GetFile(recallGraphic.StorageDevice, recallGraphic.ImageName);
 
                 if (imageData.Length == 0)
@@ -28,34 +33,42 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                     return currentPosition;
                 }
 
-                float x = recallGraphic.PositionX;
-                float y = recallGraphic.PositionY;
-
-                if (recallGraphic.UseDefaultPosition)
-                {
-                    x = currentPosition.X;
-                    y = currentPosition.Y;
-                }
-
                 using SKBitmap bitmap = SKBitmap.Decode(imageData);
-                float width = bitmap.Width * recallGraphic.MagnificationFactorX;
-                float height = bitmap.Height * recallGraphic.MagnificationFactorY;
+                using SKImage image = SKImage.FromBitmap(bitmap);
 
-                if (recallGraphic.FieldTypeset != null)
-                {
-                    y -= height;
-                    if (y < 0)
-                    {
-                        y = 0;
-                    }
-                }
-
-                this.skCanvas.DrawBitmap(bitmap, new SKRect(x, y, x + width, y + height), SKSamplingOptions.Default);
-
-                return this.CalculateNextDefaultPosition(x, y, width, height, recallGraphic.FieldOrigin != null, FieldOrientation.Normal, currentPosition);
+                return this.DrawImage(image, recallGraphic, currentPosition);
             }
 
             return currentPosition;
+        }
+
+        private SKPoint DrawImage(SKImage image, ZplRecallGraphic recallGraphic, SKPoint currentPosition)
+        {
+            float x = recallGraphic.PositionX;
+            float y = recallGraphic.PositionY;
+
+            if (recallGraphic.UseDefaultPosition)
+            {
+                x = currentPosition.X;
+                y = currentPosition.Y;
+            }
+
+            float width = image.Width * recallGraphic.MagnificationFactorX;
+            float height = image.Height * recallGraphic.MagnificationFactorY;
+
+            if (recallGraphic.FieldTypeset != null)
+            {
+                y -= height;
+                if (y < 0)
+                {
+                    y = 0;
+                }
+            }
+
+            using SKPaint paint = new();
+            this.skCanvas.DrawImage(image, new SKRect(x, y, x + width, y + height), SKSamplingOptions.Default, paint);
+
+            return this.CalculateNextDefaultPosition(x, y, width, height, recallGraphic.FieldOrigin != null, FieldOrientation.Normal, currentPosition);
         }
     }
 }

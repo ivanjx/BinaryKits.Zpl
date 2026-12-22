@@ -5,8 +5,8 @@ using System.Collections.Generic;
 namespace BinaryKits.Zpl.Viewer
 {
     /// <summary>
-    /// Printer memory. Names are matched case-insensitively on device and exact <c>NAME.EXT</c>; a file and a font
-    /// never share a key, writing one removes the other.
+    /// Printer memory. Names are matched case-insensitively on device and exact <c>NAME.EXT</c>. Files, graphics
+    /// and fonts never share a key: writing one removes the others.
     /// </summary>
     public interface IPrinterStorage
     {
@@ -16,6 +16,13 @@ namespace BinaryKits.Zpl.Viewer
         void AddFile(char storageDevice, string fileName, byte[] data);
 
         byte[] GetFile(char storageDevice, string fileName);
+
+        /// <summary>
+        /// Stores or replaces a graphic (~DG). The storage disposes it when it is replaced or the storage is disposed.
+        /// </summary>
+        void AddGraphic(char storageDevice, string fileName, ZplGraphic graphic);
+
+        bool TryGetGraphic(char storageDevice, string fileName, out ZplGraphic graphic);
 
         /// <summary>
         /// Stores or replaces a downloaded font. With <paramref name="ownsFont"/> the storage disposes

@@ -23,12 +23,12 @@ namespace BinaryKits.Zpl.Viewer.CommandAnalyzers
             int fontWidth = virtualPrinter.FontWidth;
 
             // Same as ^A: an omitted or 0 dimension takes the ^CF value, else it stays 0 for the drawers to derive
-            if (zplDataParts.Length > 1 && int.TryParse(zplDataParts[1], out tmpint) && tmpint > 0)
+            if (zplDataParts.Length > 1 && TryParseNumber(zplDataParts[1], out tmpint) && tmpint > 0)
             {
                 fontHeight = tmpint;
             }
 
-            if (zplDataParts.Length > 2 && int.TryParse(zplDataParts[2], out tmpint) && tmpint > 0)
+            if (zplDataParts.Length > 2 && TryParseNumber(zplDataParts[2], out tmpint) && tmpint > 0)
             {
                 fontWidth = tmpint;
             }

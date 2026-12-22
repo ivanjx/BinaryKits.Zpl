@@ -1,6 +1,6 @@
 ﻿using BinaryKits.Zpl.Label;
 using BinaryKits.Zpl.Label.Elements;
-using BinaryKits.Zpl.Label.Helpers;
+using BinaryKits.Zpl.Viewer.Helpers;
 
 using SkiaSharp;
 
@@ -22,8 +22,8 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
         {
             if (element is ZplGraphicField graphicField)
             {
-                byte[] imageData = ByteHelper.HexToBytes(graphicField.Data);
-                using SKBitmap image = SKBitmap.Decode(imageData);
+                byte[] rawData = graphicField.RawData ?? ImageHelper.GetImageBytes(graphicField.Data, graphicField.BytesPerRow, int.MaxValue);
+                using ZplGraphic graphic = new(rawData, graphicField.BytesPerRow);
 
                 float x = graphicField.PositionX;
                 float y = graphicField.PositionY;
@@ -37,15 +37,17 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                 bool useFieldTypeset = graphicField.FieldTypeset != null;
                 if (useFieldTypeset)
                 {
-                    y -= image.Height;
+                    y -= graphic.Height;
                     if (y < 0)
                     {
                         y = 0;
                     }
                 }
 
-                this.skCanvas.DrawBitmap(image, x, y, SKSamplingOptions.Default);
-                return this.CalculateNextDefaultPosition(x, y, image.Width, image.Height, graphicField.FieldOrigin != null, Label.FieldOrientation.Normal, currentPosition);
+                using SKPaint paint = new();
+                this.skCanvas.DrawImage(graphic.Image, x, y, SKSamplingOptions.Default, paint);
+
+                return this.CalculateNextDefaultPosition(x, y, graphic.Width, graphic.Height, graphicField.FieldOrigin != null, Label.FieldOrientation.Normal, currentPosition);
             }
 
             return currentPosition;

@@ -491,7 +491,8 @@ namespace BinaryKits.Zpl.Viewer.Symologies
                 eec = mode == 5;
             }
 
-            while (content.Length > 0)
+            // Whatever comes after the capacity is cut off or an error
+            while (content.Length > 0 && data.Count <= 104)
             {
                 if (data.Count == 10)
                 {
@@ -512,15 +513,7 @@ namespace BinaryKits.Zpl.Viewer.Symologies
                 {
                     int value;
                     string c = StringInfo.GetNextTextElement(content);
-                    StringInfo stringInfo = new(content);
-                    if (stringInfo.LengthInTextElements > 1)
-                    {
-                        content = stringInfo.SubstringByTextElements(1);
-                    }
-                    else
-                    {
-                        content = string.Empty;
-                    }
+                    content = content.Substring(c.Length);
 
                     if (codeMap.TryGetValue(c, out value))
                     {

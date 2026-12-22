@@ -16,18 +16,6 @@ namespace BinaryKits.Zpl.Viewer.Symologies
 
     public static class ZplCode128Symbology
     {
-        // detect Type-C as late as possible
-        // ABC12345 -> START_B A B C 1 CODE_C 23 45 CHECK STOP
-        // and not  -> START_B A B C CODE_C 12 34 CODE_B 5 CHECK STOP
-        private static readonly Regex swtichCRegex = new(@"^\d\d(?:\d\d)+(?!\d)", RegexOptions.Compiled);
-        private static readonly Regex startCRegex = new(@"^\d{4}", RegexOptions.Compiled);
-        private static readonly Regex digitPairRegex = new(@"^\d\d", RegexOptions.Compiled);
-
-        // GS1 specific
-        private static readonly Regex gs1SwitchCRegex = new(@"^\d\d(?:\d\d|>8)+(?!\d)", RegexOptions.Compiled);
-        private static readonly Regex gs1StartCRegex = new(@"^(?:\d\d|>8){2}", RegexOptions.Compiled);
-        private static readonly Regex gs1DigitPairRegex = new(@"^(?:\d\d|>8)", RegexOptions.Compiled);
-        private static readonly Regex fnc1Regex = new(@"^>8", RegexOptions.Compiled);
         private static readonly Regex explicitUccRegex = new(@"^(?:>;)?>8(?<digits>\d{19,20})$", RegexOptions.Compiled);
 
         private static readonly Regex startCodeRegex = new(@"^(>[9:;])(.+)$", RegexOptions.Compiled);
@@ -75,6 +63,9 @@ namespace BinaryKits.Zpl.Viewer.Symologies
         private const string START_C = "START_C";
 
         private const string STOP = "STOP";
+
+        private const int symbolLength = 11;
+        private const int stopLength = 13;
 
         private static readonly int[] patterns;
         private static readonly string[] codeAChars;
@@ -265,7 +256,6 @@ namespace BinaryKits.Zpl.Viewer.Symologies
 
         private static (bool[], string) EncodeInternal(string content, Code128CodeSet initialCodeSet, bool gs1, string interpretationOverride)
         {
-            List<bool> result = [];
             List<int> data;
             string interpretation;
             if (gs1)
@@ -287,17 +277,18 @@ namespace BinaryKits.Zpl.Viewer.Symologies
                 data.Insert(1, 102);
             }
 
-            foreach (int item in data)
+            data.Add(ComputeChecksum(data));
+
+            bool[] result = new bool[data.Count * symbolLength + stopLength];
+            for (int i = 0; i < data.Count; i++)
             {
-                result.AddRange(IntToBitArray(patterns[item]));
+                WritePattern(result.AsSpan(i * symbolLength, symbolLength), patterns[data[i]]);
             }
 
-            int checksum = ComputeChecksum(data.ToArray());
-            result.AddRange(IntToBitArray(patterns[checksum]));
             // TODO: magic constant STOP
-            result.AddRange(IntToBitArray(patterns[106]));
+            WritePattern(result.AsSpan(data.Count * symbolLength), patterns[106]);
 
-            return (result.ToArray(), interpretationOverride ?? interpretation);
+            return (result, interpretationOverride ?? interpretation);
         }
 
         private static (string, Code128CodeSet, bool, string) PrepareContent(string content, Code128CodeSet initialCodeSet, bool gs1, string mode, bool uccCheckDigit)
@@ -330,10 +321,10 @@ namespace BinaryKits.Zpl.Viewer.Symologies
             }
         }
 
-        private static int ComputeChecksum(int[] data)
+        private static int ComputeChecksum(List<int> data)
         {
             int checksum = data[0];
-            for (int i = 1; i < data.Length; i++)
+            for (int i = 1; i < data.Count; i++)
             {
                 checksum += i * data[i] % 103;
             }
@@ -341,22 +332,19 @@ namespace BinaryKits.Zpl.Viewer.Symologies
             return checksum % 103;
         }
 
-        private static bool[] IntToBitArray(int value)
+        private static void WritePattern(Span<bool> modules, int pattern)
         {
-            Stack<bool> stack = [];
-            while (value > 0)
+            for (int i = modules.Length - 1; i >= 0; i--)
             {
-                stack.Push((value & 1) == 1);
-                value >>= 1;
+                modules[i] = (pattern & 1) == 1;
+                pattern >>= 1;
             }
-
-            return stack.ToArray();
         }
 
         private static (List<int>, string) Analyze(string content, Code128CodeSet initialCodeSet)
         {
             List<int> data = [];
-            string interpretation = "";
+            StringBuilder interpretation = new();
             Code128CodeSet codeSet = initialCodeSet;
             Match startCodeMatch = startCodeRegex.Match(content);
             while (startCodeMatch.Success)
@@ -424,7 +412,7 @@ namespace BinaryKits.Zpl.Viewer.Symologies
                             {
                                 i += 1;
                                 data.Add(pairValue);
-                                interpretation += pair;
+                                interpretation.Append(pair);
                             }
 
                             continue;
@@ -439,21 +427,22 @@ namespace BinaryKits.Zpl.Viewer.Symologies
                     if (codeMap.TryGetValue(symbol, out int value))
                     {
                         data.Add(value);
-                        interpretation += symbol;
+                        interpretation.Append(symbol);
                     }
                 }
             }
 
-            return (data, interpretation);
+            return (data, interpretation.ToString());
         }
 
         private static (List<int>, string) AnalyzeAuto(string content)
         {
             List<int> data = [];
-            string interpretation = "";
+            StringBuilder interpretation = new();
             Code128CodeSet codeSet = Code128CodeSet.Code128B;
             Dictionary<string, int> codeMap = codeBMap;
-            if (startCRegex.IsMatch(content))
+            int digitsEnd = GetDigitsEnd(content, 0);
+            if (digitsEnd >= 4)
             {
                 codeSet = Code128CodeSet.Code128C;
                 codeMap = codeCMap;
@@ -461,15 +450,26 @@ namespace BinaryKits.Zpl.Viewer.Symologies
 
             data.Add((int)codeSet);
 
-            while (content.Length > 0)
+            int position = 0;
+            while (position < content.Length)
             {
-                if (codeSet != Code128CodeSet.Code128C && swtichCRegex.IsMatch(content))
+                if (digitsEnd <= position)
+                {
+                    digitsEnd = GetDigitsEnd(content, position);
+                }
+
+                int digitCount = digitsEnd - position;
+
+                // detect Type-C as late as possible
+                // ABC12345 -> START_B A B C 1 CODE_C 23 45 CHECK STOP
+                // and not  -> START_B A B C CODE_C 12 34 CODE_B 5 CHECK STOP
+                if (codeSet != Code128CodeSet.Code128C && digitCount >= 4 && digitCount % 2 == 0)
                 {
                     data.Add(codeMap[CODE_C]);
                     codeSet = Code128CodeSet.Code128C;
                     codeMap = codeCMap;
                 }
-                else if (codeSet == Code128CodeSet.Code128C && !digitPairRegex.IsMatch(content))
+                else if (codeSet == Code128CodeSet.Code128C && digitCount < 2)
                 {
                     data.Add(codeMap[CODE_B]);
                     codeSet = Code128CodeSet.Code128B;
@@ -477,35 +477,20 @@ namespace BinaryKits.Zpl.Viewer.Symologies
                 }
                 else
                 {
-                    string symbol = content[0].ToString();
-                    if (codeSet == Code128CodeSet.Code128C)
-                    {
-                        symbol += content[1];
-                        content = content.Substring(2);
-                    }
-                    else
-                    {
-                        content = content.Substring(1);
-                    }
-
-                    if (codeMap.TryGetValue(symbol, out int value))
-                    {
-                        data.Add(value);
-                        interpretation += symbol;
-                    }
+                    position = AddSymbol(content, position, codeSet, codeMap, data, interpretation);
                 }
             }
 
-            return (data, interpretation);
+            return (data, interpretation.ToString());
         }
 
         private static (List<int>, string) AnalyzeGS1(string content)
         {
             List<int> data = [];
-            string interpretation = "";
+            StringBuilder interpretation = new();
             Code128CodeSet codeSet = Code128CodeSet.Code128B;
             Dictionary<string, int> codeMap = codeBMap;
-            if (gs1StartCRegex.IsMatch(content))
+            if (IsDigitPairOrFnc1(content, 0) && IsDigitPairOrFnc1(content, 2))
             {
                 codeSet = Code128CodeSet.Code128C;
                 codeMap = codeCMap;
@@ -513,47 +498,111 @@ namespace BinaryKits.Zpl.Viewer.Symologies
 
             data.Add((int)codeSet);
 
-            while (content.Length > 0)
+            int position = 0;
+            while (position < content.Length)
             {
-                if (codeSet != Code128CodeSet.Code128C && gs1SwitchCRegex.IsMatch(content))
+                if (codeSet != Code128CodeSet.Code128C && IsGS1CodeCStart(content, position))
                 {
                     data.Add(codeMap[CODE_C]);
                     codeSet = Code128CodeSet.Code128C;
                     codeMap = codeCMap;
                 }
-                else if (codeSet == Code128CodeSet.Code128C && !gs1DigitPairRegex.IsMatch(content))
+                else if (codeSet == Code128CodeSet.Code128C && !IsDigitPairOrFnc1(content, position))
                 {
                     data.Add(codeMap[CODE_B]);
                     codeSet = Code128CodeSet.Code128B;
                     codeMap = codeBMap;
                 }
-                else if (fnc1Regex.IsMatch(content))
+                else if (IsFnc1(content, position))
                 {
-                    content = content.Substring(2);
+                    position += 2;
                     data.Add(codeMap[FNC_1]);
                 }
                 else
                 {
-                    string symbol = content[0].ToString();
-                    if (codeSet == Code128CodeSet.Code128C)
-                    {
-                        symbol += content[1];
-                        content = content.Substring(2);
-                    }
-                    else
-                    {
-                        content = content.Substring(1);
-                    }
-
-                    if (codeMap.TryGetValue(symbol, out int value))
-                    {
-                        data.Add(value);
-                        interpretation += symbol;
-                    }
+                    position = AddSymbol(content, position, codeSet, codeMap, data, interpretation);
                 }
             }
 
-            return (data, interpretation);
+            return (data, interpretation.ToString());
+        }
+
+        /// <summary>
+        /// Adds the character, or the digit pair in code set C, unless the code set does not have it.
+        /// </summary>
+        /// <returns>Position after the symbol</returns>
+        private static int AddSymbol(
+            string content,
+            int position,
+            Code128CodeSet codeSet,
+            Dictionary<string, int> codeMap,
+            List<int> data,
+            StringBuilder interpretation)
+        {
+            int length = codeSet == Code128CodeSet.Code128C ? 2 : 1;
+            string symbol = content.Substring(position, length);
+
+            if (codeMap.TryGetValue(symbol, out int value))
+            {
+                data.Add(value);
+                interpretation.Append(symbol);
+            }
+
+            return position + length;
+        }
+
+        private static int GetDigitsEnd(string content, int position)
+        {
+            while (position < content.Length && char.IsDigit(content[position]))
+            {
+                position++;
+            }
+
+            return position;
+        }
+
+        private static bool IsDigitPair(string content, int position)
+        {
+            return position + 1 < content.Length && char.IsDigit(content[position]) && char.IsDigit(content[position + 1]);
+        }
+
+        private static bool IsFnc1(string content, int position)
+        {
+            return position + 1 < content.Length && content[position] == '>' && content[position + 1] == '8';
+        }
+
+        private static bool IsDigitPairOrFnc1(string content, int position)
+        {
+            return IsDigitPair(content, position) || IsFnc1(content, position);
+        }
+
+        /// <summary>
+        /// Whether a digit pair and at least one more digit pair or FNC1 follow, without a single digit after them that
+        /// would need another code set.
+        /// </summary>
+        private static bool IsGS1CodeCStart(string content, int position)
+        {
+            if (!IsDigitPair(content, position))
+            {
+                return false;
+            }
+
+            for (int next = position + 2; ; next += 2)
+            {
+                bool isFirst = next == position + 2;
+
+                if (IsFnc1(content, next))
+                {
+                    if (!isFirst)
+                    {
+                        return true;
+                    }
+                }
+                else if (!IsDigitPair(content, next))
+                {
+                    return !isFirst && (next >= content.Length || !char.IsDigit(content[next]));
+                }
+            }
         }
 
         private static (string, string) PrepareApplicationIdentifierMode(string content)

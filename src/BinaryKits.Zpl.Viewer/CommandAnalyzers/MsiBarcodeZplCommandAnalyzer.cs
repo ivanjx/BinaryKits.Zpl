@@ -25,7 +25,7 @@ public class MsiBarcodeZplCommandAnalyzer : ZplCommandAnalyzerBase
 
         int height = virtualPrinter.BarcodeInfo.Height;
 
-        if (zplDataParts.Length > 2 && int.TryParse(zplDataParts[2], out int tmpint))
+        if (zplDataParts.Length > 2 && TryParseNumber(zplDataParts[2], out int tmpint))
         {
             height = tmpint;
         }

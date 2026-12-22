@@ -1,7 +1,4 @@
 ﻿using BinaryKits.Zpl.Label.Elements;
-using BinaryKits.Zpl.Label.Helpers;
-using BinaryKits.Zpl.Label.ImageConverters;
-using BinaryKits.Zpl.Viewer.Helpers;
 
 namespace BinaryKits.Zpl.Viewer.CommandAnalyzers
 {
@@ -53,15 +50,14 @@ namespace BinaryKits.Zpl.Viewer.CommandAnalyzers
                 bytesPerRow = tmpint;
             }
 
-            string dataHex = zplCommand.Substring(indexOfFourthComma + 1).TrimStart();
+            string data = zplCommand.Substring(indexOfFourthComma + 1).TrimStart();
 
-            byte[] grfImageData = ImageHelper.GetImageBytes(dataHex, bytesPerRow);
+            if (!virtualPrinter.TryDecodeGraphic(data, bytesPerRow, out byte[] rawData))
+            {
+                return null;
+            }
 
-            ImageSharpImageConverter converter = new();
-            byte[] imageData = converter.ConvertImage(grfImageData, bytesPerRow);
-            dataHex = ByteHelper.BytesToHex(imageData);
-
-            return new ZplGraphicField(x, y, binaryByteCount, graphicFieldCount, bytesPerRow, dataHex, bottomToTop, useDefaultPosition, compressionType);
+            return new ZplGraphicField(x, y, binaryByteCount, graphicFieldCount, bytesPerRow, data, bottomToTop, useDefaultPosition, compressionType, rawData);
         }
     }
 }

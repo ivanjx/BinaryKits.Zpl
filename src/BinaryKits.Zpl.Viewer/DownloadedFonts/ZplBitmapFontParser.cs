@@ -13,6 +13,7 @@ namespace BinaryKits.Zpl.Viewer.DownloadedFonts
         private const string commandPrefix = "~DB";
         private const int maxMetric = 32000;
         private const int maxCharacters = 256;
+        private const int maxFontBytes = 64 * 1024 * 1024;
         private const int maxCopyrightLength = 63;
 
         private static readonly Regex verticalWhitespaceRegex = new(@"[\n\v\f\r]", RegexOptions.Compiled);
@@ -29,13 +30,24 @@ namespace BinaryKits.Zpl.Viewer.DownloadedFonts
         /// <param name="error">Why parsing failed, <c>null</c> on success</param>
         public static bool TryParse(string command, out PrinterObjectName name, out ZplDownloadedBitmapFont font, out string error)
         {
+            int remainingBytes = maxFontBytes;
+            return TryParse(command, ref remainingBytes, out name, out font, out error);
+        }
+
+        /// <param name="command">The ~DB command</param>
+        /// <param name="remainingBytes">Largest size of the glyphs, reduced by their size</param>
+        /// <param name="name"></param>
+        /// <param name="font"></param>
+        /// <param name="error"></param>
+        internal static bool TryParse(string command, ref int remainingBytes, out PrinterObjectName name, out ZplDownloadedBitmapFont font, out string error)
+        {
             name = default;
             font = null;
             error = null;
 
             try
             {
-                font = Parse(command, out name);
+                font = Parse(command, ref remainingBytes, out name);
                 return true;
             }
             catch (FormatException exception)
@@ -46,7 +58,7 @@ namespace BinaryKits.Zpl.Viewer.DownloadedFonts
             }
         }
 
-        private static ZplDownloadedBitmapFont Parse(string command, out PrinterObjectName name)
+        private static ZplDownloadedBitmapFont Parse(string command, ref int remainingBytes, out PrinterObjectName name)
         {
             string text = verticalWhitespaceRegex.Replace(command ?? string.Empty, string.Empty).Trim();
 
@@ -98,7 +110,7 @@ namespace BinaryKits.Zpl.Viewer.DownloadedFonts
                 throw new FormatException($"Copyright must be 1 to {maxCopyrightLength} characters.");
             }
 
-            List<ZplDownloadedBitmapGlyph> glyphs = ParseGlyphs(parts[8]);
+            List<ZplDownloadedBitmapGlyph> glyphs = ParseGlyphs(parts[8], ref remainingBytes);
 
             if (glyphs.Count != characterCount)
             {
@@ -108,7 +120,7 @@ namespace BinaryKits.Zpl.Viewer.DownloadedFonts
             return new ZplDownloadedBitmapFont(cellHeight, cellWidth, baseline, spaceWidth, copyright, glyphs);
         }
 
-        private static List<ZplDownloadedBitmapGlyph> ParseGlyphs(string source)
+        private static List<ZplDownloadedBitmapGlyph> ParseGlyphs(string source, ref int remainingBytes)
         {
             List<ZplDownloadedBitmapGlyph> glyphs = [];
             HashSet<int> codes = [];
@@ -151,7 +163,8 @@ namespace BinaryKits.Zpl.Viewer.DownloadedFonts
                 byte[] rows;
                 try
                 {
-                    rows = ZplDownloadData.Decode(match.Groups[7].Value, expectedBytes, bytesPerRow, allowAcs: true, legacyZeros: true);
+                    rows = ZplDownloadData.Decode(match.Groups[7].Value, expectedBytes, remainingBytes, bytesPerRow, allowAcs: true, legacyZeros: true);
+                    remainingBytes -= rows.Length;
                 }
                 catch (FormatException exception)
                 {

@@ -40,7 +40,8 @@ namespace BinaryKits.Zpl.Viewer.CommandAnalyzers
                 throw new FormatException("Byte count must be a non-negative integer.");
             }
 
-            byte[] data = ZplDownloadData.Decode(parts[2], byteCount, 0, allowAcs: false, legacyZeros: false);
+            byte[] data = ZplDownloadData.Decode(parts[2], byteCount, virtualPrinter.RemainingDecodedBytes, 0, allowAcs: false, legacyZeros: false);
+            virtualPrinter.AddDecodedBytes(data.Length);
 
             if (ZplDownloadedOutlineFont.HasSfntMagic(data))
             {

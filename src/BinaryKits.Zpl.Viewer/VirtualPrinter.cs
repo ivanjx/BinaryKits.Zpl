@@ -1,12 +1,23 @@
 ﻿using BinaryKits.Zpl.Label;
+using BinaryKits.Zpl.Viewer.Helpers;
 using BinaryKits.Zpl.Viewer.Models;
 
+using System;
 using System.Collections.Generic;
 
 namespace BinaryKits.Zpl.Viewer
 {
     public class VirtualPrinter
     {
+        private static readonly LabelPosition defaultPosition = new(0, 0, false, false);
+
+        public ZplAnalyzerOptions Options { get; }
+
+        /// <summary>
+        /// What is left of <see cref="ZplAnalyzerOptions.MaxDecodedBytes"/>
+        /// </summary>
+        internal int RemainingDecodedBytes { get; private set; }
+
         public LabelHome LabelHomePosition { get; private set; }
         public LabelPosition NextElementPosition { get; private set; }
         public FieldDataBase NextElementFieldData { get; private set; }
@@ -48,10 +59,52 @@ namespace BinaryKits.Zpl.Viewer
         public string NextDownloadFormatName { get; private set; }
         public int? NextFieldNumber { get; private set; }
 
-        public VirtualPrinter()
+        public VirtualPrinter() : this(new ZplAnalyzerOptions()) { }
+
+        public VirtualPrinter(ZplAnalyzerOptions options)
         {
+            this.Options = options;
+            this.RemainingDecodedBytes = options.MaxDecodedBytes;
             this.BarcodeInfo = new BarcodeInfo();
             this.Comments = [];
+        }
+
+        /// <summary>
+        /// Decodes the data of ^GF and ~DG. Returns <c>false</c> when the graphic exceeds the limits of the options and
+        /// throws a <see cref="FormatException"/> when it has no complete row.
+        /// </summary>
+        internal bool TryDecodeGraphic(string data, int bytesPerRow, out byte[] rawData)
+        {
+            if (bytesPerRow <= 0)
+            {
+                throw new FormatException("A graphic needs at least one byte per row.");
+            }
+
+            int maxLength = Math.Min(this.Options.MaxGraphicBytes, this.RemainingDecodedBytes);
+            rawData = ImageHelper.GetImageBytes(data, bytesPerRow, maxLength);
+
+            if (rawData == null)
+            {
+                return false;
+            }
+
+            if (rawData.Length < bytesPerRow)
+            {
+                throw new FormatException("The graphic has less than one row of data.");
+            }
+
+            this.AddDecodedBytes(rawData.Length);
+            return true;
+        }
+
+        internal void AddDecodedBytes(int count)
+        {
+            this.RemainingDecodedBytes = Math.Max(0, this.RemainingDecodedBytes - count);
+        }
+
+        internal void ResetDecodedBytes()
+        {
+            this.RemainingDecodedBytes = this.Options.MaxDecodedBytes;
         }
 
         public void SetNextElementPosition(int x, int y, bool calculateFromBottom = false, bool useDefaultPosition = false)
@@ -61,7 +114,7 @@ namespace BinaryKits.Zpl.Viewer
 
         public void ClearNextElementPosition()
         {
-            this.NextElementPosition = new LabelPosition(0, 0, false, false);
+            this.NextElementPosition = defaultPosition;
         }
 
         public void SetNextElementFieldData(FieldDataBase fieldData)

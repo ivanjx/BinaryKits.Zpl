@@ -3,6 +3,7 @@ using BinaryKits.Zpl.Viewer.BitmapFonts;
 using SkiaSharp;
 
 using System;
+using System.Threading;
 
 namespace BinaryKits.Zpl.Viewer.ElementDrawers
 {
@@ -68,6 +69,12 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
         /// Gets or sets the externally supplied bitmap font provider used by strict bitmap text rendering.
         /// </summary>
         public IZplBitmapFontProvider BitmapFontProvider { get; set; } = EmptyZplBitmapFontProvider.Instance;
+
+        /// <summary>
+        /// Gets or sets the token that stops drawing with an <see cref="OperationCanceledException"/>. It is checked
+        /// between elements and inside long text fields.
+        /// </summary>
+        public CancellationToken CancellationToken { get; set; }
 
         public FontManager FontManager { get; private set; }
 

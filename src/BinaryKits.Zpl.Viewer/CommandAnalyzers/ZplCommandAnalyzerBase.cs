@@ -1,10 +1,17 @@
 ﻿using BinaryKits.Zpl.Label;
 using BinaryKits.Zpl.Label.Elements;
 
+using System;
+
 namespace BinaryKits.Zpl.Viewer.CommandAnalyzers
 {
     public abstract class ZplCommandAnalyzerBase : IZplCommandAnalyzer
     {
+        /// <summary>
+        /// Largest size of the ZPL commands in dots
+        /// </summary>
+        private const int maxNumber = 32000;
+
         public string PrinterCommandPrefix { get; private set; }
 
         public ZplCommandAnalyzerBase(string prefix)
@@ -15,7 +22,7 @@ namespace BinaryKits.Zpl.Viewer.CommandAnalyzers
         ///<inheritdoc/>
         public virtual bool CanAnalyze(string zplLine)
         {
-            return zplLine.StartsWith(this.PrinterCommandPrefix);
+            return zplLine.StartsWith(this.PrinterCommandPrefix, StringComparison.Ordinal);
         }
 
         ///<inheritdoc/>
@@ -25,6 +32,17 @@ namespace BinaryKits.Zpl.Viewer.CommandAnalyzers
         {
             string zplCommandData = zplCommand.Substring(this.PrinterCommandPrefix.Length + dataStartIndex);
             return zplCommandData.Trim().Split(',');
+        }
+
+        /// <summary>
+        /// Parses a size, count or other number. Values beyond ±32000 become the nearest number in that range.
+        /// </summary>
+        protected static bool TryParseNumber(string value, out int number)
+        {
+            bool success = int.TryParse(value, out number);
+            number = Math.Clamp(number, -maxNumber, maxNumber);
+
+            return success;
         }
 
         protected FieldOrientation ConvertFieldOrientation(string fieldOrientation, VirtualPrinter virtualPrinter)

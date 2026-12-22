@@ -16,7 +16,7 @@ namespace BinaryKits.Zpl.Viewer.CommandAnalyzers
             int tmpint;
             double tmpdbl;
 
-            if (zplDataParts.Length > 0 && int.TryParse(zplDataParts[0], out tmpint))
+            if (zplDataParts.Length > 0 && TryParseNumber(zplDataParts[0], out tmpint))
             {
                 // TODO: add validation message: between 1 and 10
                 if (tmpint < 1)
@@ -50,7 +50,7 @@ namespace BinaryKits.Zpl.Viewer.CommandAnalyzers
                 virtualPrinter.SetBarcodeWideBarToNarrowBarWidthRatio(tmpdbl);
             }
 
-            if (zplDataParts.Length > 2 && int.TryParse(zplDataParts[2], out tmpint))
+            if (zplDataParts.Length > 2 && TryParseNumber(zplDataParts[2], out tmpint))
             {
                 // TODO: add validation message: greater or equal than 1
                 if (tmpint < 1)

@@ -19,7 +19,8 @@ namespace BinaryKits.Zpl.Viewer.CommandAnalyzers
         ///<inheritdoc/>
         public override ZplElementBase Analyze(string zplCommand, VirtualPrinter virtualPrinter, IPrinterStorage printerStorage)
         {
-            string text = zplCommand.Substring(this.PrinterCommandPrefix.Length);
+            int length = Math.Min(zplCommand.Length - this.PrinterCommandPrefix.Length, virtualPrinter.Options.MaxFieldDataLength);
+            string text = zplCommand.Substring(this.PrinterCommandPrefix.Length, length);
 
             // If field data follows a field number, a ZplRecallFieldNumber element has to be returned
             int? fieldNumber = virtualPrinter.NextFieldNumber;
@@ -221,41 +222,65 @@ namespace BinaryKits.Zpl.Viewer.CommandAnalyzers
                     }
                     else if (input == "M")
                     {
-                        StringBuilder builder = new();
-                        while (fullData.Length > 0)
-                        {
-                            Match modeMatch = qrCodeFieldDataModeRegex.Match(fullData);
-                            if (modeMatch.Success)
-                            {
-                                string data = modeMatch.Groups["data"].Value;
-                                if (modeMatch.Groups["count"].Success)
-                                {
-                                    int count = Math.Min(int.Parse(modeMatch.Groups["count"].Value), data.Length);
-                                    builder.Append(data.Substring(0, count));
-                                    fullData = data.Substring(count);
-                                }
-                                else
-                                {
-                                    string[] dataParts = data.Split([','], 2);
-                                    builder.Append(dataParts[0]);
-                                    fullData = dataParts.Length > 1 ? dataParts[1] : string.Empty;
-                                }
-                            }
-                            else
-                            {
-                                string[] dataParts = fullData.Split([','], 2);
-                                builder.Append(dataParts[0]);
-                                fullData = dataParts.Length > 1 ? dataParts[1] : string.Empty;
-                            }
-                        }
-
-                        parsedText = builder.ToString();
+                        parsedText = ParseQrCodeMixedData(fullData);
                     }
                 }
 
             }
 
             return (errorCorrection, parsedText);
+        }
+
+        /// <summary>
+        /// Joins data parts that each have their own character mode. A part ends at the next comma, or after its number
+        /// of characters for <c>Bnnnn</c>.
+        /// </summary>
+        private static string ParseQrCodeMixedData(string data)
+        {
+            StringBuilder builder = new(data.Length);
+            int position = 0;
+
+            while (position < data.Length)
+            {
+                int byteData = position + 5;
+
+                if (data[position] == 'B' && byteData < data.Length && IsNumber(data.AsSpan(position + 1, 4)))
+                {
+                    int count = Math.Min(int.Parse(data.AsSpan(position + 1, 4)), data.Length - byteData);
+                    builder.Append(data, byteData, count);
+                    position = byteData + count;
+                    continue;
+                }
+
+                if (data[position] is 'A' or 'N' or 'K' && position + 1 < data.Length)
+                {
+                    position++;
+                }
+
+                int end = data.IndexOf(',', position);
+                if (end < 0)
+                {
+                    end = data.Length;
+                }
+
+                builder.Append(data, position, end - position);
+                position = end + 1;
+            }
+
+            return builder.ToString();
+        }
+
+        private static bool IsNumber(ReadOnlySpan<char> text)
+        {
+            foreach (char c in text)
+            {
+                if (!char.IsDigit(c))
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         private ZplFont GetFontFromVirtualPrinter(VirtualPrinter virtualPrinter)
