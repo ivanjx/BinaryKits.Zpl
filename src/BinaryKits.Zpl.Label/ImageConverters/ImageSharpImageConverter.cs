@@ -1,12 +1,17 @@
+using BinaryKits.Zpl.Label.Helpers;
 using SkiaSharp;
-using System.Collections;
-using System.IO;
-using System.Linq;
+using System;
+using System.Runtime.InteropServices;
 
 namespace BinaryKits.Zpl.Label.ImageConverters
 {
     public class ImageSharpImageConverter : IImageConverter
     {
+        /// <summary>
+        /// SKColors.Black, the same in every 32 bit color type
+        /// </summary>
+        private const uint BlackPixel = 0xFF000000;
+
         /// <summary>
         /// Convert image to bitonal image (grf)
         /// </summary>
@@ -14,70 +19,81 @@ namespace BinaryKits.Zpl.Label.ImageConverters
         /// <returns></returns>
         public ImageResult ConvertImage(byte[] imageData)
         {
-            using (var ms = new MemoryStream(imageData.Length))
+            using (SKBitmap image = BitmapHelper.Decode(imageData))
             {
-                using (SKBitmap image = SKBitmap.Decode(imageData))
-                {
-                    if (image == null)
-                    {
-                        throw new InvalidDataException("Unable to decode image data.");
-                    }
-
-                    var bytesPerRow = image.Width % 8 > 0
-                        ? image.Width / 8 + 1
-                        : image.Width / 8;
-
-                    var binaryByteCount = image.Height * bytesPerRow;
-
-                    var colorBits = 0;
-                    var j = 0;
-
-                    for (var y = 0; y < image.Height; y++)
-                    {
-                        for (var x = 0; x < image.Width; x++)
-                        {
-                            var pixel = image.GetPixel(x, y);
-
-                            var isBlackPixel = ((pixel.Red + pixel.Green + pixel.Blue) / 3) < 128;
-                            if (isBlackPixel)
-                            {
-                                colorBits |= 1 << (7 - j);
-                            }
-
-                            j++;
-
-                            if (j == 8 || x == (image.Width - 1))
-                            {
-                                ms.WriteByte((byte)colorBits);
-                                colorBits = 0;
-                                j = 0;
-                            }
-                        }
-                    }
-
-                    return new ImageResult
-                    {
-                        RawData = ms.ToArray(),
-                        BinaryByteCount = binaryByteCount,
-                        BytesPerRow = bytesPerRow
-                    };
-                }
+                return ConvertImage(image);
             }
-
-
         }
 
-        private byte Reverse(byte b)
+        /// <summary>
+        /// Convert image to bitonal image (grf)
+        /// </summary>
+        /// <param name="image"></param>
+        /// <returns></returns>
+        internal static ImageResult ConvertImage(SKBitmap image)
         {
-            var reverse = 0;
-            for (var i = 0; i < 8; i++)
+            if (image.ColorType != SKColorType.Bgra8888 && image.ColorType != SKColorType.Rgba8888)
             {
-                if ((b & (1 << i)) != 0)
+                using (SKBitmap convertedImage = image.Copy(SKColorType.Bgra8888))
                 {
-                    reverse |= 1 << (7 - i);
+                    return ConvertImage(convertedImage);
                 }
             }
-            return (byte)reverse;
+
+            var width = image.Width;
+            var bytesPerRow = (width + 7) / 8;
+            var rawData = new byte[image.Height * bytesPerRow];
+
+            ReadOnlySpan<byte> imagePixels = image.GetPixelSpan();
+            var isPremultiplied = image.AlphaType == SKAlphaType.Premul;
+
+            for (var y = 0; y < image.Height; y++)
+            {
+                ReadOnlySpan<uint> pixels = MemoryMarshal.Cast<byte, uint>(imagePixels.Slice(y * image.RowBytes, width * 4));
+                Span<byte> row = rawData.AsSpan(y * bytesPerRow, bytesPerRow);
+
+                for (var x = 0; x < pixels.Length; x++)
+                {
+                    if (IsBlack(pixels[x], isPremultiplied))
+                    {
+                        row[x >> 3] |= (byte)(0x80 >> (x & 7));
+                    }
+                }
+            }
+
+            return new ImageResult
+            {
+                RawData = rawData,
+                BinaryByteCount = rawData.Length,
+                BytesPerRow = bytesPerRow
+            };
+        }
+
+        /// <summary>
+        /// Whether the average of the color channels is below 128. All channels weigh the same, so their order does not matter.
+        /// </summary>
+        private static bool IsBlack(uint pixel, bool isPremultiplied)
+        {
+            var channel1 = pixel & 0xFF;
+            var channel2 = (pixel >> 8) & 0xFF;
+            var channel3 = (pixel >> 16) & 0xFF;
+            var alpha = pixel >> 24;
+
+            if (isPremultiplied && alpha != 0 && alpha != 255)
+            {
+                // 8.24 fixed point, rounds like SKBitmap.GetPixel
+                var scale = ((255u << 24) + alpha / 2) / alpha;
+                channel1 = Unpremultiply(channel1, scale);
+                channel2 = Unpremultiply(channel2, scale);
+                channel3 = Unpremultiply(channel3, scale);
+            }
+
+            return channel1 + channel2 + channel3 < 128 * 3;
+        }
+
+        private static uint Unpremultiply(uint channel, uint scale)
+        {
+            return (uint)(((ulong)channel * scale + (1 << 23)) >> 24);
         }
 
         /// <summary>
@@ -88,8 +104,6 @@ namespace BinaryKits.Zpl.Label.ImageConverters
         /// <returns></returns>
         public byte[] ConvertImage(byte[] imageData, int bytesPerRow)
         {
-            imageData = imageData.Select(b => Reverse(b)).ToArray();
-
             var imageHeight = imageData.Length / bytesPerRow;
             var imageWidth = bytesPerRow * 8;
 
@@ -97,29 +111,25 @@ namespace BinaryKits.Zpl.Label.ImageConverters
             {
                 image.Erase(SKColors.Transparent);
 
-                for (var y = 0; y < image.Height; y++)
-                {
-                    var bits = new BitArray(imageData.Skip(bytesPerRow * y).Take(bytesPerRow).ToArray());
+                // The rows of a new bitmap have no padding, so 8 pixels follow each other for every byte
+                Span<uint> pixels = MemoryMarshal.Cast<byte, uint>(image.GetPixelSpan());
 
-                    for (var x = 0; x < image.Width; x++)
+                for (var i = 0; i < imageHeight * bytesPerRow; i++)
+                {
+                    int bits = imageData[i];
+
+                    for (var pixel = i * 8; bits != 0; pixel++)
                     {
-                        if (bits[x])
+                        if ((bits & 0x80) != 0)
                         {
-                            image.SetPixel(x, y, SKColors.Black);
+                            pixels[pixel] = BlackPixel;
                         }
+
+                        bits = (bits << 1) & 0xFF;
                     }
                 }
 
-                return EncodePng(image);
-            }
-        }
-
-        private static byte[] EncodePng(SKBitmap image)
-        {
-            using (SKImage skImage = SKImage.FromBitmap(image))
-            using (SKData data = skImage.Encode(SKEncodedImageFormat.Png, 100))
-            {
-                return data.ToArray();
+                return BitmapHelper.EncodePng(image);
             }
         }
     }

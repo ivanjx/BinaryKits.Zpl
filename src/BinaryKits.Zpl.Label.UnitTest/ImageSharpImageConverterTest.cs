@@ -54,6 +54,7 @@ namespace BinaryKits.Zpl.Label.UnitTest
         [DataRow(255, 64, false, DisplayName = "translucent white")]
         [DataRow(200, 64, false, DisplayName = "translucent light gray")]
         [DataRow(60, 64, true, DisplayName = "translucent dark gray")]
+        [DataRow(127, 22, true, DisplayName = "translucent gray below the threshold")]
         [DataRow(255, 0, true, DisplayName = "transparent")]
         public void TranslucentPixelIsComparedByItsOwnColor(int gray, int alpha, bool expectedBlack)
         {

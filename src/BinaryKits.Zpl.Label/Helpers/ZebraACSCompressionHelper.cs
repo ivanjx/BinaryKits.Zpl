@@ -1,6 +1,5 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.Linq;
+using System.Buffers;
 using System.Text;
 
 namespace BinaryKits.Zpl.Label.Helpers
@@ -11,34 +10,26 @@ namespace BinaryKits.Zpl.Label.Helpers
     /// reduces the actual number of data bytes and the amount of time required to download graphic images and
     /// bitmapped fonts with the ~DG and ~DB commands
     /// </summary>
+    /// <remarks>
+    /// The repeat count of a character is written in front of it: <c>G</c> to <c>Y</c> stand for 1 to 19,
+    /// <c>g</c> to <c>z</c> for 20 to 400 in steps of 20, and several of them add up.
+    /// </remarks>
     public static class ZebraACSCompressionHelper
     {
         /// <summary>
-        /// MinCompressionBlockCount (CompressionCountMapping -> g)
+        /// Step of the counts from g to z
         /// </summary>
-        const int MinCompressionBlockCount = 20;
+        private const int CompressionBlockCount = 20;
 
         /// <summary>
-        /// CompressionCountMapping (CompressionCountMapping -> z)
+        /// Count of z
         /// </summary>
-        const int MaxCompressionRepeatCount = 400;
+        private const int MaxCompressionRepeatCount = 400;
 
         /// <summary>
-        /// The mapping table used for compression.
-        /// Each character count (the key) is represented by a certain char (the value).
+        /// Longest string of .NET, the limit of the uncompressed data
         /// </summary>
-        private static readonly Dictionary<int, char> CompressionCountMapping = new Dictionary<int, char>()
-        {
-            {1, 'G'}, {2, 'H'}, {3, 'I'}, {4, 'J'}, {5, 'K'}, {6, 'L'}, {7, 'M'}, {8, 'N'}, {9, 'O' }, {10, 'P'},
-            {11, 'Q'}, {12, 'R'}, {13, 'S'}, {14, 'T'}, {15, 'U'}, {16, 'V'}, {17, 'W'}, {18, 'X'}, {19, 'Y'},
-            {20, 'g'}, {40, 'h'}, {60, 'i'}, {80, 'j' }, {100, 'k'}, {120, 'l'}, {140, 'm'}, {160, 'n'}, {180, 'o'}, {200, 'p'},
-            {220, 'q'}, {240, 'r'}, {260, 's'}, {280, 't'}, {300, 'u'}, {320, 'v'}, {340, 'w'}, {360, 'x'}, {380, 'y'}, {400, 'z' }
-        };
-
-        private static IEnumerable<string> Split(string str, int chunkSize)
-        {
-            return Enumerable.Range(0, str.Length / chunkSize).Select(i => str.Substring(i * chunkSize, chunkSize));
-        }
+        private const int MaxHexLength = 0x3FFFFFDF;
 
         /// <summary>
         /// Compress hex
@@ -48,67 +39,101 @@ namespace BinaryKits.Zpl.Label.Helpers
         /// <returns></returns>
         public static string Compress(string hexData, int bytesPerRow)
         {
-            var chunkSize = bytesPerRow * 2;
-            var cleanedHexData = hexData.Replace("\n", string.Empty).Replace("\r", string.Empty);
-
-            var compressedLines = new StringBuilder(hexData.Length);
-            var compressedCurrentLine = new StringBuilder(chunkSize);
-            var compressedPreviousLine = string.Empty;
-
-            var dataLines = Split(cleanedHexData, chunkSize);
-            foreach (var dataLine in dataLines)
+            if (!ByteHelper.ContainsLineBreak(hexData))
             {
-                var lastChar = dataLine[0];
-                var charRepeatCount = 1;
+                return CompressRows(hexData, bytesPerRow * 2);
+            }
 
-                for (var i = 1; i < dataLine.Length; i++)
-                {
-                    if (dataLine[i] == lastChar)
-                    {
-                        charRepeatCount++;
-                        continue;
-                    }
+            var buffer = ArrayPool<char>.Shared.Rent(hexData.Length);
+            try
+            {
+                var length = ByteHelper.CopyWithoutLineBreaks(hexData, buffer);
+                return CompressRows(buffer.AsSpan(0, length), bytesPerRow * 2);
+            }
+            finally
+            {
+                ArrayPool<char>.Shared.Return(buffer);
+            }
+        }
 
-                    //char changed within the line
-                    compressedCurrentLine.Append(GetZebraCharCount(charRepeatCount));
-                    compressedCurrentLine.Append(lastChar);
+        /// <summary>
+        /// Compress raw data
+        /// </summary>
+        /// <param name="bytes"></param>
+        /// <param name="bytesPerRow"></param>
+        /// <returns></returns>
+        public static string Compress(byte[] bytes, int bytesPerRow)
+        {
+            var buffer = ArrayPool<char>.Shared.Rent(bytes.Length * 2);
+            try
+            {
+                Convert.TryToHexString(bytes, buffer, out var length);
+                return CompressRows(buffer.AsSpan(0, length), bytesPerRow * 2);
+            }
+            finally
+            {
+                ArrayPool<char>.Shared.Return(buffer);
+            }
+        }
 
-                    lastChar = dataLine[i];
-                    charRepeatCount = 1;
-                }
+        private static string CompressRows(ReadOnlySpan<char> hexData, int chunkSize)
+        {
+            var compressedLines = new StringBuilder();
+            ReadOnlySpan<char> previousLine = default;
 
-                //process last char in dataLine
-                if (lastChar.Equals('0'))
-                {
-                    //fills the line, to the right, with zeros
-                    compressedCurrentLine.Append(',');
-                }
-                else if (lastChar.Equals('1'))
-                {
-                    //fills the line, to the right, with ones
-                    compressedCurrentLine.Append('!');
-                }
-                else
-                {
-                    compressedCurrentLine.Append(GetZebraCharCount(charRepeatCount));
-                    compressedCurrentLine.Append(lastChar);
-                }
-                //StringBuilder to string comparision will return false on .NET Framework.
-                if (compressedCurrentLine.ToString().Equals(compressedPreviousLine))
+            for (var rowCount = hexData.Length / chunkSize; rowCount > 0; rowCount--)
+            {
+                ReadOnlySpan<char> dataLine = hexData.Slice(0, chunkSize);
+                hexData = hexData.Slice(chunkSize);
+
+                if (dataLine.SequenceEqual(previousLine))
                 {
                     //previous line is repeated
                     compressedLines.Append(':');
-                }
-                else
-                {
-                    compressedLines.Append(compressedCurrentLine);
+                    continue;
                 }
 
-                compressedPreviousLine = compressedCurrentLine.ToString();
-                compressedCurrentLine.Clear();
+                AppendCompressedLine(compressedLines, dataLine);
+                previousLine = dataLine;
             }
 
             return compressedLines.ToString();
+        }
+
+        private static void AppendCompressedLine(StringBuilder compressedLines, ReadOnlySpan<char> dataLine)
+        {
+            while (true)
+            {
+                var c = dataLine[0];
+                var charRepeatCount = dataLine.IndexOfAnyExcept(c);
+
+                if (charRepeatCount >= 0)
+                {
+                    AppendZebraCharCount(compressedLines, charRepeatCount);
+                    compressedLines.Append(c);
+                    dataLine = dataLine.Slice(charRepeatCount);
+                    continue;
+                }
+
+                //last char in dataLine
+                if (c == '0')
+                {
+                    //fills the line, to the right, with zeros
+                    compressedLines.Append(',');
+                }
+                else if (c == '1')
+                {
+                    //fills the line, to the right, with ones
+                    compressedLines.Append('!');
+                }
+                else
+                {
+                    AppendZebraCharCount(compressedLines, dataLine.Length);
+                    compressedLines.Append(c);
+                }
+
+                return;
+            }
         }
 
         /// <summary>
@@ -116,46 +141,80 @@ namespace BinaryKits.Zpl.Label.Helpers
         /// </summary>
         /// <param name="compressedHexData"></param>
         /// <param name="bytesPerRow"></param>
-        /// <returns></returns>
+        /// <returns>Hex data with a line break after every row</returns>
         public static string Uncompress(string compressedHexData, int bytesPerRow)
         {
-            var hexData = new StringBuilder();
+            var hexData = UncompressToBuffer(compressedHexData, bytesPerRow, out var length);
+            try
+            {
+                return new string(hexData, 0, length);
+            }
+            finally
+            {
+                ArrayPool<char>.Shared.Return(hexData);
+            }
+        }
+
+        /// <summary>
+        /// Uncompress data to raw bytes
+        /// </summary>
+        /// <param name="compressedHexData"></param>
+        /// <param name="bytesPerRow"></param>
+        /// <returns></returns>
+        public static byte[] UncompressToBytes(string compressedHexData, int bytesPerRow)
+        {
+            var hexData = UncompressToBuffer(compressedHexData, bytesPerRow, out var length);
+            try
+            {
+                length = ByteHelper.CopyWithoutLineBreaks(hexData.AsSpan(0, length), hexData);
+                return Convert.FromHexString(hexData.AsSpan(0, length));
+            }
+            finally
+            {
+                ArrayPool<char>.Shared.Return(hexData);
+            }
+        }
+
+        /// <summary>
+        /// Uncompress to hex data with a line break after every row
+        /// </summary>
+        /// <returns>Buffer of the shared pool, which the caller returns</returns>
+        private static char[] UncompressToBuffer(string compressedHexData, int bytesPerRow, out int length)
+        {
+            var hexData = ArrayPool<char>.Shared.Rent(Math.Max(compressedHexData.Length, 256));
             var chunkSize = bytesPerRow * 2;
             var lineIndex = 0;
             var totalCount = 0;
-
-            var reverseMapping = CompressionCountMapping.ToDictionary(o => o.Value, o => o.Key);
+            length = 0;
 
             foreach (var c in compressedHexData)
             {
-                if (c.Equals(':'))
+                if (c == ':')
                 {
-                    var appendRepeat = hexData.ToString().Substring(hexData.Length - (chunkSize + 1));
-                    hexData.Append(appendRepeat);
+                    //repeat the previous line with its line break
+                    Span<char> repeatedLine = Append(ref hexData, ref length, chunkSize + 1);
+                    hexData.AsSpan(length - 2 * repeatedLine.Length, repeatedLine.Length).CopyTo(repeatedLine);
                     continue;
                 }
 
-                if (c.Equals(','))
+                if (c == ',' || c == '!')
                 {
-                    var appendZero = new string('0', chunkSize - lineIndex);
-                    hexData.Append(appendZero);
-                    hexData.Append("\n");
+                    //fill the line, to the right, with zeros or ones
+                    Append(ref hexData, ref length, chunkSize - lineIndex).Fill(c == ',' ? '0' : '1');
+                    Append(ref hexData, ref length, 1)[0] = '\n';
                     lineIndex = 0;
                     continue;
                 }
 
-                if (c.Equals('!'))
+                if (c >= 'G' && c <= 'Y')
                 {
-                    var appendOne = new string('1', chunkSize - lineIndex);
-                    hexData.Append(appendOne);
-                    hexData.Append("\n");
-                    lineIndex = 0;
+                    totalCount += c - 'G' + 1;
                     continue;
                 }
 
-                if (reverseMapping.TryGetValue(c, out var count))
+                if (c >= 'g' && c <= 'z')
                 {
-                    totalCount += count;
+                    totalCount += (c - 'g' + 1) * CompressionBlockCount;
                     continue;
                 }
 
@@ -164,70 +223,75 @@ namespace BinaryKits.Zpl.Label.Helpers
                     totalCount = 1;
                 }
 
-                var append = new string(c, totalCount);
-                hexData.Append(append);
-                lineIndex += append.Length;
+                Append(ref hexData, ref length, totalCount).Fill(c);
+                lineIndex += totalCount;
                 totalCount = 0;
 
                 if (lineIndex == chunkSize)
                 {
-                    hexData.Append("\n");
+                    Append(ref hexData, ref length, 1)[0] = '\n';
                     lineIndex = 0;
                 }
             }
 
-            return hexData.ToString();
+            return hexData;
+        }
+
+        /// <summary>
+        /// Extend the data by <paramref name="count"/> characters, which the caller sets
+        /// </summary>
+        private static Span<char> Append(ref char[] buffer, ref int length, int count)
+        {
+            if (count < 0 || count > MaxHexLength - length)
+            {
+                throw new FormatException("Invalid ACS data.");
+            }
+
+            var start = length;
+            length += count;
+
+            if (length > buffer.Length)
+            {
+                var largerBuffer = ArrayPool<char>.Shared.Rent(Math.Max(length, (int)Math.Min(buffer.Length * 2L, MaxHexLength)));
+                buffer.AsSpan(0, start).CopyTo(largerBuffer);
+                ArrayPool<char>.Shared.Return(buffer);
+                buffer = largerBuffer;
+            }
+
+            return buffer.AsSpan(start, count);
         }
 
         public static string GetZebraCharCount(int charRepeatCount)
         {
+            var compressionKeys = new StringBuilder(5);
+            AppendZebraCharCount(compressionKeys, charRepeatCount);
+            return compressionKeys.ToString();
+        }
+
+        private static void AppendZebraCharCount(StringBuilder compressionKeys, int charRepeatCount)
+        {
             //only append if the repeated character is than 1 otherwise the compression scheme uses 2 characters to represent 1
             if (charRepeatCount == 1)
             {
-                return string.Empty;
+                return;
             }
-            if (CompressionCountMapping.TryGetValue(charRepeatCount, out var compressionKey))
+
+            while (charRepeatCount > MaxCompressionRepeatCount)
             {
-                return $"{compressionKey}";
+                compressionKeys.Append('z');
+                charRepeatCount -= MaxCompressionRepeatCount;
             }
 
-            var compressionKeys = new StringBuilder(5);
-
-            var multi20 = charRepeatCount / MinCompressionBlockCount * MinCompressionBlockCount;
-            var remainder = charRepeatCount % multi20;
-
-            while (remainder > 0 || multi20 > 0)
+            if (charRepeatCount >= CompressionBlockCount)
             {
-                if (multi20 > MaxCompressionRepeatCount)
-                {
-                    remainder += multi20 - MaxCompressionRepeatCount;
-                    multi20 = MaxCompressionRepeatCount;
-                }
-
-                if (!CompressionCountMapping.TryGetValue(multi20, out compressionKey))
-                {
-                    throw new Exception("Compression failure");
-                }
-
-                compressionKeys.Append(compressionKey);
-
-                if (remainder == 0)
-                {
-                    break;
-                }
-
-                if (remainder <= 20)
-                {
-                    CompressionCountMapping.TryGetValue(remainder, out compressionKey);
-                    compressionKeys.Append(compressionKey);
-                    break;
-                }
-
-                multi20 = remainder / MinCompressionBlockCount * MinCompressionBlockCount;
-                remainder %= multi20;
+                compressionKeys.Append((char)('g' + charRepeatCount / CompressionBlockCount - 1));
+                charRepeatCount %= CompressionBlockCount;
             }
 
-            return compressionKeys.ToString();
+            if (charRepeatCount > 0)
+            {
+                compressionKeys.Append((char)('G' + charRepeatCount - 1));
+            }
         }
     }
 }

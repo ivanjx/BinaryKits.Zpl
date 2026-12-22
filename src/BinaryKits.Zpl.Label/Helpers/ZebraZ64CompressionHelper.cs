@@ -2,7 +2,6 @@
 using System.IO;
 using System.IO.Compression;
 using System.Runtime.CompilerServices;
-using System.Text.RegularExpressions;
 
 [assembly: InternalsVisibleTo("BinaryKits.Zpl.Label.UnitTest")]
 
@@ -17,23 +16,24 @@ namespace BinaryKits.Zpl.Label.Helpers
     /// </summary>
     public static class ZebraZ64CompressionHelper
     {
-        private static Regex _z64Regex = new Regex(":(Z64):(\\S+):([0-9a-fA-F]+)", RegexOptions.Compiled);
+        private const string Header = ":Z64:";
 
         public static string Compress(string hexData)
         {
-            var cleanedHexData = hexData.Replace("\n", string.Empty).Replace("\r", string.Empty);
-            return Compress(cleanedHexData.ToBytesFromHex());
+            return Compress(hexData.ToBytesFromHex());
         }
 
         public static string Compress(byte[] bytes)
         {
-#if NET5_0_OR_GREATER
-            var data = DeflateCore(bytes);
-#else
-            var data = Deflate(bytes);
-#endif
-            var base64 = data.ToBase64();
-            return ":Z64:" + base64 + ":" + Crc16.ComputeHex(base64.EncodeBytes());
+            using (var ms = new MemoryStream())
+            {
+                using (var compressor = new ZLibStream(ms, CompressionLevel.SmallestSize, true))
+                {
+                    compressor.Write(bytes, 0, bytes.Length);
+                }
+
+                return WrappedDataHelper.Wrap(Header, Convert.ToBase64String(ms.GetBuffer(), 0, (int)ms.Length));
+            }
         }
 
         public static byte[] Uncompress(string hexData)
@@ -48,161 +48,41 @@ namespace BinaryKits.Zpl.Label.Helpers
         /// <param name="verifyCrc">Check the CRC-16/CCITT-XMODEM of the Base64 text; throws <see cref="FormatException"/> on mismatch</param>
         public static byte[] Uncompress(string hexData, bool verifyCrc)
         {
-            var match = _z64Regex.Match(hexData);
-            if (match.Success)
-            {
-                var imageBase64 = match.Groups[2].Value;
-                if (verifyCrc)
-                {
-                    VerifyCrc(imageBase64, match.Groups[3].Value);
-                }
-
-                var bytes = imageBase64.FromBase64();
-#if NET5_0_OR_GREATER
-                return InflateCore(bytes);
-#else
-                return Inflate(bytes);
-#endif
-            }
-            else
+            if (!TryUncompress(hexData, verifyCrc, out var bytes))
             {
                 throw new FormatException("Hex string not in Z64 format");
             }
+
+            return bytes;
         }
 
         /// <summary>
-        /// Throws <see cref="FormatException"/> when <paramref name="crcHex"/> (1 to 4 hex digits) is not the
-        /// CRC-16/CCITT-XMODEM of the ASCII text <paramref name="base64"/>.
+        /// Decodes <c>:Z64:data:crc</c>, or returns <see langword="false"/> when the text is not in that format.
         /// </summary>
-        internal static void VerifyCrc(string base64, string crcHex)
+        /// <param name="hexData">Z64 encoded data</param>
+        /// <param name="verifyCrc">Check the CRC-16/CCITT-XMODEM of the Base64 text; throws <see cref="FormatException"/> on mismatch</param>
+        /// <param name="bytes"></param>
+        public static bool TryUncompress(string hexData, bool verifyCrc, out byte[] bytes)
         {
-            var actual = Crc16.Compute(base64.EncodeBytes());
-            if (crcHex.Length > 4 || Convert.ToUInt16(crcHex, 16) != actual)
+            if (!WrappedDataHelper.TryParse(hexData, Header, out var base64, out var crcHex))
             {
-                throw new FormatException($"CRC {crcHex} does not match the data CRC {actual:X4}");
+                bytes = null;
+                return false;
             }
-        }
 
-        /// <summary>
-        /// Decompress graphics data with ZLib headers. .NET Standard has no ZlibStream implementation. Need to use
-        /// DeflateStream and write header and checksum.
-        /// </summary>
-        /// <param name="data"></param>
-        /// <returns></returns>
-        internal static byte[] Inflate(byte[] data)
-        {
+            if (verifyCrc)
+            {
+                WrappedDataHelper.VerifyCrc(base64, crcHex);
+            }
+
+            using (var inputStream = new MemoryStream(ByteHelper.FromBase64(base64)))
+            using (var decompressor = new ZLibStream(inputStream, CompressionMode.Decompress))
             using (var outputStream = new MemoryStream())
             {
-                using (var inputStream = new MemoryStream())
-                {
-                    //skip first 2 bytes of headers and last 4 bytes of checksum.
-                    inputStream.Write(data, 2, data.Length - 6);
-                    inputStream.Position = 0;
-                    using (var decompressor = new DeflateStream(inputStream, CompressionMode.Decompress, true))
-                    {
-                        decompressor.CopyTo(outputStream);
-                        return outputStream.ToArray();
-                    }
-                }
+                decompressor.CopyTo(outputStream);
+                bytes = outputStream.ToArray();
+                return true;
             }
-        }
-
-        /// <summary>
-        /// Compress graphics data with ZLib headers  .NET Standard has no ZlibStream implementation.
-        /// Need to use DeflateStream and write header and checksum. 
-        /// Cleaned up implementation based on https://yal.cc/cs-deflatestream-zlib/
-        /// </summary>
-        /// <param name="data"></param>
-        /// <param name="compressionLevel"></param>
-        /// <returns></returns>
-        internal static byte[] Deflate(byte[] data, CompressionLevel compressionLevel = CompressionLevel.Optimal)
-        {
-            using (var ms = new MemoryStream())
-            {
-                // write header:
-                ms.WriteByte(0x78);
-                // compression level header
-                ms.WriteByte(GetCompressionHeader(compressionLevel));
-
-                // write compressed data (with Deflate headers):
-                var compressor = new DeflateStream(ms, compressionLevel, true);
-                compressor.Write(data, 0, data.Length);
-                compressor.Close();
-
-                // compute Adler-32 checksum
-                uint a1 = 1, a2 = 0;
-                foreach (byte b in data)
-                {
-                    a1 = (a1 + b) % 65521;
-                    a2 = (a2 + a1) % 65521;
-                }
-
-                //append checksum
-                ms.WriteByte((byte)(a2 >> 8));
-                ms.WriteByte((byte)a2);
-                ms.WriteByte((byte)(a1 >> 8));
-                ms.WriteByte((byte)a1);
-                ms.Seek(0, SeekOrigin.Begin);
-                return ms.ToArray();
-            }
-        }
-
-#if NET5_0_OR_GREATER
-        /// <summary>
-        /// Compress graphics data with ZLib headers 
-        /// .NET 5.0+ ZlibStream implementation. 
-        /// </summary>
-        /// <param name="data"></param>
-        /// <param name="compressionLevel"></param>
-        /// <returns></returns>
-        internal static byte[] DeflateCore(byte[] data, CompressionLevel compressionLevel = CompressionLevel.SmallestSize)
-        {
-            using (var ms = new MemoryStream())
-            {
-                using (var compressor = new ZLibStream(ms, compressionLevel))
-                {
-                    compressor.Write(data, 0, data.Length);
-                }
-                return ms.ToArray();
-            }
-        }
-        /// <summary>
-        /// Decompres graphics data with ZLib 
-        /// .NET 5.0+ ZlibStream implementation. 
-        /// </summary>
-        /// <param name="data"></param>
-        internal static byte[] InflateCore(byte[] data)
-        {
-            using (var outputStream = new MemoryStream())
-            {
-                using (var inputStream = new MemoryStream(data))
-                {
-                    using (var decompressor = new ZLibStream(inputStream, CompressionMode.Decompress,true))
-                    {
-                        decompressor.CopyTo(outputStream);
-                        return outputStream.ToArray();
-                    }
-                }
-            }
-        }
-#endif
-
-        private static byte GetCompressionHeader(CompressionLevel level)
-        {
-            switch (level)
-            {
-                case CompressionLevel.NoCompression:
-                    return 0x01;
-                case CompressionLevel.Fastest:
-                    return 0x01;
-                case CompressionLevel.Optimal:
-                    return 0x9C;
-#if NET5_0_OR_GREATER
-                case CompressionLevel.SmallestSize:
-                    return 0xDA;
-#endif
-            }
-            return 0xDA;
         }
     }
 }

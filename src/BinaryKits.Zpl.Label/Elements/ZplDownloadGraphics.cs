@@ -3,7 +3,6 @@ using BinaryKits.Zpl.Label.ImageConverters;
 using SkiaSharp;
 using System;
 using System.Collections.Generic;
-using System.IO;
 
 namespace BinaryKits.Zpl.Label.Elements
 {
@@ -62,32 +61,15 @@ namespace BinaryKits.Zpl.Label.Elements
         ///<inheritdoc/>
         public override IEnumerable<string> Render(ZplRenderOptions context)
         {
-            byte[] objectData;
-            using (var image = SKBitmap.Decode(ImageData))
+            ImageResult imageResult;
+            using (SKBitmap image = BitmapHelper.Decode(ImageData, context.ScaleFactor))
             {
-                if (image == null)
-                {
-                    throw new InvalidDataException("Unable to decode image data.");
-                }
-
-                if (context.ScaleFactor != 1)
-                {
-                    var scaleWidth = (int)Math.Round(image.Width * context.ScaleFactor);
-                    var scaleHeight = (int)Math.Round(image.Height * context.ScaleFactor);
-
-                    using (var resizedImage = new SKBitmap(scaleWidth, scaleHeight, image.ColorType, image.AlphaType))
-                    {
-                        image.ScalePixels(resizedImage, new SKSamplingOptions(SKCubicResampler.Mitchell));
-                        objectData = EncodePng(resizedImage);
-                    }
-                }
-                else
-                {
-                    objectData = EncodePng(image);
-                }
+                // Only other converters need an encoded image
+                imageResult = _imageConverter.GetType() == typeof(ImageSharpImageConverter)
+                    ? ImageSharpImageConverter.ConvertImage(image)
+                    : _imageConverter.ConvertImage(BitmapHelper.EncodePng(image));
             }
 
-            var imageResult = _imageConverter.ConvertImage(objectData);
             string zplData = string.Empty;
 
             switch (_compressionScheme)
@@ -96,17 +78,14 @@ namespace BinaryKits.Zpl.Label.Elements
                     zplData = imageResult.RawData.ToHexFromBytes();
                     break;
                 case ZplCompressionScheme.ACS:
-                    zplData = ZebraACSCompressionHelper.Compress(imageResult.RawData.ToHexFromBytes(), imageResult.BytesPerRow);
+                    zplData = ZebraACSCompressionHelper.Compress(imageResult.RawData, imageResult.BytesPerRow);
                     break;
                 case ZplCompressionScheme.Z64:
-                    //TODO: Reduce multiple conversions of byte array to string. 
                     zplData = ZebraZ64CompressionHelper.Compress(imageResult.RawData);
                     break;
                 case ZplCompressionScheme.B64:
-                    //TODO: Implement this compression scheme.
                     zplData = ZebraB64CompressionHelper.Compress(imageResult.RawData);
                     break;
-                    //throw new NotSupportedException();
             }
 
             return new List<string>
@@ -114,15 +93,6 @@ namespace BinaryKits.Zpl.Label.Elements
                 $"~DG{StorageDevice}:{ImageName}.{_extension},{imageResult.BinaryByteCount},{imageResult.BytesPerRow},",
                 zplData
             };
-        }
-
-        private static byte[] EncodePng(SKBitmap image)
-        {
-            using (SKImage skImage = SKImage.FromBitmap(image))
-            using (SKData data = skImage.Encode(SKEncodedImageFormat.Png, 100))
-            {
-                return data.ToArray();
-            }
         }
     }
 }

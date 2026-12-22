@@ -1,36 +1,39 @@
 ﻿using BinaryKits.Zpl.Label.Helpers;
 
-using System.Text.RegularExpressions;
+using System;
+using System.Buffers;
 
 namespace BinaryKits.Zpl.Viewer.Helpers
 {
     internal static class ImageHelper
     {
-        private static readonly Regex hexDataRegex = new("^[0-9A-Fa-f]+$", RegexOptions.Compiled);
-        private static readonly Regex z64DataRegex = new(":(Z64):(\\S+):([0-9a-fA-F]+)", RegexOptions.Compiled);
-        private static readonly Regex b64DataRegex = new(":(B64):(\\S+):([0-9a-fA-F]+)", RegexOptions.Compiled);
+        private static readonly SearchValues<char> hexDigits = SearchValues.Create("0123456789ABCDEFabcdef");
 
         /// <param name="dataHex">Hex, <c>:Z64:</c>, <c>:B64:</c> or ACS data</param>
         /// <param name="bytesPerRow">Row length for ACS</param>
         /// <param name="verifyCrc">Check the CRC of <c>:Z64:</c>/<c>:B64:</c> data; throws <see cref="System.FormatException"/> on mismatch</param>
         public static byte[] GetImageBytes(string dataHex, int bytesPerRow, bool verifyCrc = false)
         {
-            if (z64DataRegex.IsMatch(dataHex))
+            if (ZebraZ64CompressionHelper.TryUncompress(dataHex, verifyCrc, out byte[] bytes)
+                || ZebraB64CompressionHelper.TryUncompress(dataHex, verifyCrc, out bytes))
             {
-                return ZebraZ64CompressionHelper.Uncompress(dataHex, verifyCrc);
+                return bytes;
             }
 
-            if (b64DataRegex.IsMatch(dataHex))
-            {
-                return ZebraB64CompressionHelper.Uncompress(dataHex, verifyCrc);
-            }
-
-            if (hexDataRegex.IsMatch(dataHex))
+            if (IsHex(dataHex))
             {
                 return dataHex.ToBytesFromHex();
             }
 
-            return ZebraACSCompressionHelper.Uncompress(dataHex, bytesPerRow).ToBytesFromHex();
+            return ZebraACSCompressionHelper.UncompressToBytes(dataHex, bytesPerRow);
+        }
+
+        /// <summary>
+        /// Whether the text has only hexadecimal digits; also true for an empty text.
+        /// </summary>
+        public static bool IsHex(string text)
+        {
+            return !text.AsSpan().ContainsAnyExcept(hexDigits);
         }
     }
 }

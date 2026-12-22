@@ -22,10 +22,7 @@ namespace BinaryKits.Zpl.Label.Elements
         {
             StringBuilder sb = new StringBuilder();
             sb.Append("^FD");
-            foreach (var c in Text)
-            {
-                sb.Append(ZplTextField.SanitizeCharacter(c));
-            }
+            ZplTextField.AppendSanitized(sb, Text);
 
             var result = new List<string>();
             result.Add($"^FN{Number}");

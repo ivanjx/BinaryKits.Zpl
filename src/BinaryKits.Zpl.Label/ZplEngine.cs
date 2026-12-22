@@ -1,7 +1,6 @@
 ﻿using BinaryKits.Zpl.Label.Elements;
 using System;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace BinaryKits.Zpl.Label
 {
@@ -37,8 +36,13 @@ namespace BinaryKits.Zpl.Label
                 result.Add("^LH0,0");
             }
 
-            foreach (var element in this.Where(x => x.IsEnabled))
+            foreach (var element in this)
             {
+                if (!element.IsEnabled)
+                {
+                    continue;
+                }
+
                 //Empty line
                 if (context.AddEmptyLineBeforeElementStart)
                 {
@@ -46,12 +50,12 @@ namespace BinaryKits.Zpl.Label
                 }
 
                 //Comments
-                if (context.DisplayComments)
+                if (context.DisplayComments && element.Comments.Count > 0)
                 {
-                    if (element.Comments.Any())
+                    result.Add("^FX");
+                    foreach (var comment in element.Comments)
                     {
-                        result.Add("^FX");
-                        element.Comments.ForEach(x => result.Add("//" + x.Replace("^", "[caret]").Replace("~", "[tilde]")));
+                        result.Add("//" + comment.Replace("^", "[caret]").Replace("~", "[tilde]"));
                     }
                 }
 

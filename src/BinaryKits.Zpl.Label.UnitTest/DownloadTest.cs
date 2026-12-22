@@ -1,5 +1,6 @@
 ﻿using BinaryKits.Zpl.Label.Elements;
 using BinaryKits.Zpl.Label.Helpers;
+using BinaryKits.Zpl.Label.ImageConverters;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using SkiaSharp;
 using System;
@@ -54,6 +55,24 @@ namespace BinaryKits.Zpl.Label.UnitTest
         }
 
         /// <summary>
+        /// Another converter gets the scaled image as PNG.
+        /// </summary>
+        [TestMethod]
+        public void DownloadGraphicsUsesTheGivenConverter()
+        {
+            var converter = new RecordingImageConverter();
+            var graphics = new ZplDownloadGraphics('R', "SAMPLE", ReadImage(), ZplCompressionScheme.None, converter);
+
+            string output = graphics.ToZplString(new ZplRenderOptions { SourcePrintDpi = 200, TargetPrintDpi = 100 });
+
+            Assert.AreEqual("~DGR:SAMPLE.GRF,2,1,\n0AF0", output);
+
+            using SKBitmap image = SKBitmap.Decode(converter.ImageData);
+            Assert.AreEqual(65, image.Width);
+            Assert.AreEqual(35, image.Height);
+        }
+
+        /// <summary>
         /// The image has 130 × 70 dots.
         /// </summary>
         [TestMethod]
@@ -66,6 +85,19 @@ namespace BinaryKits.Zpl.Label.UnitTest
             string output = graphics.ToZplString(new ZplRenderOptions { SourcePrintDpi = 200, TargetPrintDpi = targetPrintDpi });
 
             Assert.AreEqual(expectedHeader, output.Split('\n')[0]);
+        }
+
+        [TestMethod]
+        public void DownloadGraphicsScalesToAtLeastOneDot()
+        {
+            using var image = new SKBitmap(1, 1);
+            image.Erase(SKColors.Black);
+            using SKData png = image.Encode(SKEncodedImageFormat.Png, 100);
+            var graphics = new ZplDownloadGraphics('R', "SAMPLE", png.ToArray(), ZplCompressionScheme.None);
+
+            string output = graphics.ToZplString(new ZplRenderOptions { SourcePrintDpi = 200, TargetPrintDpi = 100 });
+
+            Assert.AreEqual("~DGR:SAMPLE.GRF,1,1,\n80", output);
         }
 
         /// <summary>
@@ -145,6 +177,17 @@ namespace BinaryKits.Zpl.Label.UnitTest
         private static string GetDataPath(string fileName)
         {
             return Path.Combine(AppContext.BaseDirectory, "ZplData", fileName);
+        }
+
+        private sealed class RecordingImageConverter : IImageConverter
+        {
+            public byte[] ImageData { get; private set; }
+
+            public ImageResult ConvertImage(byte[] imageData)
+            {
+                ImageData = imageData;
+                return new ImageResult { RawData = [0x0A, 0xF0], BinaryByteCount = 2, BytesPerRow = 1 };
+            }
         }
     }
 }

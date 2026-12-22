@@ -1,5 +1,6 @@
 ﻿using BinaryKits.Zpl.Label.Helpers;
 using System;
+using System.Buffers;
 using System.Collections.Generic;
 using System.Text;
 
@@ -8,6 +9,11 @@ namespace BinaryKits.Zpl.Label.Elements
     //^FD – Field Data
     public class ZplTextField : ZplPositionedElementBase, IFormatElement
     {
+        /// <summary>
+        /// Characters that <see cref="SanitizeCharacter"/> can change
+        /// </summary>
+        private static readonly SearchValues<char> _specialCharacters = SearchValues.Create("_^~\\\n");
+
         //^A
         public ZplFont Font { get; protected set; }
         //^FH
@@ -96,7 +102,7 @@ namespace BinaryKits.Zpl.Label.Elements
 
         protected string RenderFieldDataSection()
         {
-            StringBuilder sb = new();
+            StringBuilder sb = new(32 + (Text?.Length ?? 0));
             if (HexadecimalIndicator is char hexIndicator)
             {
                 sb.Append("^FH");
@@ -111,22 +117,33 @@ namespace BinaryKits.Zpl.Label.Elements
             }
 
             sb.Append("^FD");
-            if (Text != null)
-            {
-                foreach (char c in Text)
-                {
-                    sb.Append(SanitizeCharacter(c, NewLineConversion, HexadecimalIndicator));
-                }
-            }
+            AppendSanitized(sb, Text, NewLineConversion, HexadecimalIndicator);
             sb.Append("^FS");
 
             return sb.ToString();
         }
 
-        internal static string SanitizeCharacter(
-            char input,
+        internal static void AppendSanitized(
+            StringBuilder sb,
+            ReadOnlySpan<char> text,
             NewLineConversionMethod newLineConversion = NewLineConversionMethod.ToSpace,
             char? hexadecimalIndicator = null)
+        {
+            int index;
+            while ((index = text.IndexOfAny(_specialCharacters)) >= 0)
+            {
+                sb.Append(text.Slice(0, index));
+                sb.Append(SanitizeCharacter(text[index], newLineConversion, hexadecimalIndicator));
+                text = text.Slice(index + 1);
+            }
+
+            sb.Append(text);
+        }
+
+        private static string SanitizeCharacter(
+            char input,
+            NewLineConversionMethod newLineConversion,
+            char? hexadecimalIndicator)
         {
             if (hexadecimalIndicator != null)
             {

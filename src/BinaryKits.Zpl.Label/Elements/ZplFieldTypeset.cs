@@ -48,7 +48,12 @@ namespace BinaryKits.Zpl.Label.Elements
             }
 
             // Normal rendering with coordinates
-            return new string[] { $"^FT{context.Scale(this.PositionX)},{context.Scale(this.PositionY)},{RenderFieldJustification(this.FieldJustification)}".TrimEnd(',') };
+            if (this.FieldJustification == FieldJustification.None)
+            {
+                return new string[] { $"^FT{context.Scale(this.PositionX)},{context.Scale(this.PositionY)}" };
+            }
+
+            return new string[] { $"^FT{context.Scale(this.PositionX)},{context.Scale(this.PositionY)},{RenderFieldJustification(this.FieldJustification)}" };
         }
 
         /// <summary>

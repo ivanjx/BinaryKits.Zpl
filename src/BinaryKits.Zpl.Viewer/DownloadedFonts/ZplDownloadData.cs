@@ -14,7 +14,6 @@ namespace BinaryKits.Zpl.Viewer.DownloadedFonts
         private const string defaultObjectName = "UNKNOWN";
 
         private static readonly Regex wrappedDataRegex = new(@"^:(Z64|B64):([^:]+):([0-9A-Fa-f]{1,4})$", RegexOptions.Compiled);
-        private static readonly Regex hexDataRegex = new("^[0-9A-Fa-f]*$", RegexOptions.Compiled);
 
         /// <summary>
         /// Parses <c>d:o.x</c> with <see cref="PrinterObjectName.TryParse"/>; a missing name becomes <c>UNKNOWN</c>.
@@ -62,13 +61,13 @@ namespace BinaryKits.Zpl.Viewer.DownloadedFonts
                     if (legacyZeros)
                     {
                         string zeros = data.Replace('O', '0').Replace('o', '0');
-                        if (hexDataRegex.IsMatch(zeros))
+                        if (ImageHelper.IsHex(zeros))
                         {
                             data = zeros;
                         }
                     }
 
-                    if (!allowAcs && !hexDataRegex.IsMatch(data))
+                    if (!allowAcs && !ImageHelper.IsHex(data))
                     {
                         throw new FormatException("Data must be hexadecimal, B64 or Z64 encoded.");
                     }
@@ -95,6 +94,12 @@ namespace BinaryKits.Zpl.Viewer.DownloadedFonts
 
         private static string RemoveWhitespace(string value)
         {
+            // Encoded data is usually printable ASCII without spaces
+            if (!value.AsSpan().ContainsAnyExceptInRange('!', '~'))
+            {
+                return value;
+            }
+
             StringBuilder builder = new(value.Length);
 
             foreach (char c in value)

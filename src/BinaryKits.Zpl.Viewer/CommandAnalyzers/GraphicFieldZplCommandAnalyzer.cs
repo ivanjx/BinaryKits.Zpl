@@ -31,7 +31,10 @@ namespace BinaryKits.Zpl.Viewer.CommandAnalyzers
                 useDefaultPosition = virtualPrinter.NextElementPosition.UseDefaultPosition;
             }
 
-            string[] zplDataParts = this.SplitCommand(zplCommand);
+            //fourth comma is the start of the image data, which can have more commas
+            int indexOfFourthComma = this.IndexOfNthCharacter(zplCommand, 4, ',');
+
+            string[] zplDataParts = this.SplitCommand(indexOfFourthComma >= 0 ? zplCommand.Substring(0, indexOfFourthComma) : zplCommand);
 
             char compressionType = zplDataParts[0][0];
 
@@ -50,8 +53,6 @@ namespace BinaryKits.Zpl.Viewer.CommandAnalyzers
                 bytesPerRow = tmpint;
             }
 
-            //fourth comma is the start of the image data
-            int indexOfFourthComma = this.IndexOfNthCharacter(zplCommand, 4, ',');
             string dataHex = zplCommand.Substring(indexOfFourthComma + 1).TrimStart();
 
             byte[] grfImageData = ImageHelper.GetImageBytes(dataHex, bytesPerRow);

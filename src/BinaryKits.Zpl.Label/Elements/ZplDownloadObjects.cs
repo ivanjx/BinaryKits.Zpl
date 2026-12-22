@@ -1,9 +1,6 @@
 ﻿using BinaryKits.Zpl.Label.Helpers;
 using SkiaSharp;
-using System;
 using System.Collections.Generic;
-using System.IO;
-using System.Text;
 
 namespace BinaryKits.Zpl.Label.Elements
 {
@@ -40,28 +37,9 @@ namespace BinaryKits.Zpl.Label.Elements
         public override IEnumerable<string> Render(ZplRenderOptions context)
         {
             byte[] objectData;
-            using (var image = SKBitmap.Decode(ImageData))
+            using (SKBitmap image = BitmapHelper.Decode(ImageData, context.ScaleFactor))
             {
-                if (image == null)
-                {
-                    throw new InvalidDataException("Unable to decode image data.");
-                }
-
-                if (context.ScaleFactor != 1)
-                {
-                    var scaleWidth = (int)Math.Round(image.Width * context.ScaleFactor);
-                    var scaleHeight = (int)Math.Round(image.Height * context.ScaleFactor);
-
-                    using (var resizedImage = new SKBitmap(scaleWidth, scaleHeight, image.ColorType, image.AlphaType))
-                    {
-                        image.ScalePixels(resizedImage, new SKSamplingOptions(SKCubicResampler.Mitchell));
-                        objectData = EncodePng(resizedImage);
-                    }
-                }
-                else
-                {
-                    objectData = EncodePng(image);
-                }
+                objectData = BitmapHelper.EncodePng(image);
             }
 
             var hexString = ByteHelper.BytesToHex(objectData);
@@ -75,15 +53,6 @@ namespace BinaryKits.Zpl.Label.Elements
             };
 
             return result;
-        }
-
-        private static byte[] EncodePng(SKBitmap image)
-        {
-            using (SKImage skImage = SKImage.FromBitmap(image))
-            using (SKData data = skImage.Encode(SKEncodedImageFormat.Png, 100))
-            {
-                return data.ToArray();
-            }
         }
     }
 }

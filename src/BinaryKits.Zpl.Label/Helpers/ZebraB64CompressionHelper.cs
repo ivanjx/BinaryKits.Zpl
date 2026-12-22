@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Text.RegularExpressions;
 
 namespace BinaryKits.Zpl.Label.Helpers
 {
@@ -10,19 +9,16 @@ namespace BinaryKits.Zpl.Label.Helpers
     /// </summary>
     public static class ZebraB64CompressionHelper
     {
-        private static Regex _b64Regex = new Regex(":(B64):(\\S+):([0-9a-fA-F]+)", RegexOptions.Compiled);
+        private const string Header = ":B64:";
 
         public static string Compress(string hexData)
         {
-            var cleanedHexData = hexData.Replace("\n", string.Empty).Replace("\r", string.Empty);
-            return Compress(cleanedHexData.ToBytesFromHex());
+            return Compress(hexData.ToBytesFromHex());
         }
 
         public static string Compress(byte[] bytes)
         {
-            var base64 = Convert.ToBase64String(bytes);
-            var crc16 = Crc16.ComputeHex(base64.EncodeBytes());
-            return ":B64:" + base64 + ":" + crc16;
+            return WrappedDataHelper.Wrap(Header, Convert.ToBase64String(bytes));
         }
 
         public static byte[] Uncompress(string hexData)
@@ -37,21 +33,35 @@ namespace BinaryKits.Zpl.Label.Helpers
         /// <param name="verifyCrc">Check the CRC-16/CCITT-XMODEM of the Base64 text; throws <see cref="FormatException"/> on mismatch</param>
         public static byte[] Uncompress(string hexData, bool verifyCrc)
         {
-            var match = _b64Regex.Match(hexData);
-            if (match.Success)
-            {
-                var imageBase64 = match.Groups[2].Value;
-                if (verifyCrc)
-                {
-                    ZebraZ64CompressionHelper.VerifyCrc(imageBase64, match.Groups[3].Value);
-                }
-
-                return imageBase64.FromBase64();
-            }
-            else
+            if (!TryUncompress(hexData, verifyCrc, out var bytes))
             {
                 throw new FormatException("Hex string not in B64 format");
             }
+
+            return bytes;
+        }
+
+        /// <summary>
+        /// Decodes <c>:B64:data:crc</c>, or returns <see langword="false"/> when the text is not in that format.
+        /// </summary>
+        /// <param name="hexData">B64 encoded data</param>
+        /// <param name="verifyCrc">Check the CRC-16/CCITT-XMODEM of the Base64 text; throws <see cref="FormatException"/> on mismatch</param>
+        /// <param name="bytes"></param>
+        public static bool TryUncompress(string hexData, bool verifyCrc, out byte[] bytes)
+        {
+            if (!WrappedDataHelper.TryParse(hexData, Header, out var base64, out var crcHex))
+            {
+                bytes = null;
+                return false;
+            }
+
+            if (verifyCrc)
+            {
+                WrappedDataHelper.VerifyCrc(base64, crcHex);
+            }
+
+            bytes = ByteHelper.FromBase64(base64);
+            return true;
         }
     }
 }

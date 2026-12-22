@@ -1,7 +1,6 @@
 ﻿using BinaryKits.Zpl.Label.Helpers;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
-using System.IO.Compression;
 
 namespace BinaryKits.Zpl.Label.UnitTest
 {
@@ -51,58 +50,38 @@ namespace BinaryKits.Zpl.Label.UnitTest
             //^XZ
         }
         [TestMethod]
-        public void DeflateNetStandardSameAsNetCore_Optimal_Successful()
+        [DataRow("{0}", DisplayName = "data only")]
+        [DataRow("x :Z64: {0} y", DisplayName = "text around the data")]
+        [DataRow("{0}:x", DisplayName = "colon after the CRC")]
+        public void Uncompress_FindsTheData(string format)
         {
-            var originalData = "FFFFFFFFFFFFFFFFFFFF8000FFFF0000FFFF00018000FFFF0000FFFF00018000FFFF0000FFFF0001FFFF0000FFFF0000FFFFFFFF0000FFFF0000FFFFFFFF0000FFFF0000FFFFFFFFFFFFFFFFFFFFFFFF";
+            var compressed = string.Format(format, ZebraZ64CompressionHelper.Compress(new byte[] { 0xFF, 0x81, 0x00 }));
 
-            var compressionLevel = CompressionLevel.Optimal;
-            string compressed = ZebraZ64CompressionHelper.Deflate(originalData.ToBytesFromHex(), compressionLevel).ToHexFromBytes();
-            string compressedCore = ZebraZ64CompressionHelper.DeflateCore(originalData.ToBytesFromHex(), compressionLevel).ToHexFromBytes();
-
-            Assert.AreEqual(compressed, compressedCore);
+            CollectionAssert.AreEqual(new byte[] { 0xFF, 0x81, 0x00 }, ZebraZ64CompressionHelper.Uncompress(compressed, true));
         }
         [TestMethod]
-        public void DeflateNetStandardSameAsNetCore_Fastest_Successful()
+        [DataRow("", DisplayName = "empty")]
+        [DataRow("FF8100", DisplayName = "hex")]
+        [DataRow(":B64:/4EA:1234", DisplayName = "B64")]
+        [DataRow(":Z64::1234", DisplayName = "no data")]
+        [DataRow(":Z64:/4EA", DisplayName = "no CRC")]
+        [DataRow(":Z64:/4EA:", DisplayName = "empty CRC")]
+        [DataRow(":Z64:/4EA:x", DisplayName = "CRC without hex digits")]
+        [DataRow(":Z64:/4 EA:1234", DisplayName = "space in the data")]
+        public void Uncompress_RejectsOtherFormats(string data)
         {
-            var originalData = "FFFFFFFFFFFFFFFFFFFF8000FFFF0000FFFF00018000FFFF0000FFFF00018000FFFF0000FFFF0001FFFF0000FFFF0000FFFFFFFF0000FFFF0000FFFFFFFF0000FFFF0000FFFFFFFFFFFFFFFFFFFFFFFF";
-
-            var compressionLevel = CompressionLevel.Fastest;
-            string compressed = ZebraZ64CompressionHelper.Deflate(originalData.ToBytesFromHex(), compressionLevel).ToHexFromBytes();
-            string compressedCore = ZebraZ64CompressionHelper.DeflateCore(originalData.ToBytesFromHex(), compressionLevel).ToHexFromBytes();
-
-            Assert.AreEqual(compressed, compressedCore);
+            Assert.IsFalse(ZebraZ64CompressionHelper.TryUncompress(data, false, out var bytes));
+            Assert.IsNull(bytes);
+            Assert.ThrowsExactly<FormatException>(() => ZebraZ64CompressionHelper.Uncompress(data));
         }
         [TestMethod]
-        public void DeflateNetStandardSameAsNetCore_SmallestSize_Successful()
+        [DataRow(":Z64:/4E:1234", DisplayName = "wrong length")]
+        [DataRow(":Z64:/4E!:1234", DisplayName = "wrong character")]
+        [DataRow(":Z64:=:1234", DisplayName = "only padding")]
+        [DataRow(":Z64:/4=A:1234", DisplayName = "padding inside")]
+        public void Uncompress_InvalidBase64_Throws(string data)
         {
-            var originalData = "FFFFFFFFFFFFFFFFFFFF8000FFFF0000FFFF00018000FFFF0000FFFF00018000FFFF0000FFFF0001FFFF0000FFFF0000FFFFFFFF0000FFFF0000FFFFFFFF0000FFFF0000FFFFFFFFFFFFFFFFFFFFFFFF";
-
-            var compressionLevel = CompressionLevel.SmallestSize;
-            string compressed = ZebraZ64CompressionHelper.Deflate(originalData.ToBytesFromHex(), compressionLevel).ToHexFromBytes();
-            string compressedCore = ZebraZ64CompressionHelper.DeflateCore(originalData.ToBytesFromHex(), compressionLevel).ToHexFromBytes();
-
-            Assert.AreEqual(compressed, compressedCore);
-        }
-        [TestMethod]
-        public void DeflateNetStandardSameAsNetCore_NoCompression_Successful()
-        {
-            var originalData = "FFFFFFFFFFFFFFFFFFFF8000FFFF0000FFFF00018000FFFF0000FFFF00018000FFFF0000FFFF0001FFFF0000FFFF0000FFFFFFFF0000FFFF0000FFFFFFFF0000FFFF0000FFFFFFFFFFFFFFFFFFFFFFFF";
-            
-            var compressionLevel = CompressionLevel.NoCompression;
-            string compressed = ZebraZ64CompressionHelper.Deflate(originalData.ToBytesFromHex(), compressionLevel).ToHexFromBytes();
-            string compressedCore = ZebraZ64CompressionHelper.DeflateCore(originalData.ToBytesFromHex(), compressionLevel).ToHexFromBytes();
-            
-            Assert.AreEqual(compressed, compressedCore);
-        }
-        [TestMethod]
-        public void InflateNetStandardSameAsNetCore_Successful()
-        {
-            var originalData = "eJz7/x8GGhj+/2cAYUZsLCgNxNhZMAAA4sMzUg==";
-
-            string compressed = ZebraZ64CompressionHelper.Inflate(originalData.FromBase64()).ToHexFromBytes();
-            string compressedCore = ZebraZ64CompressionHelper.InflateCore(originalData.FromBase64()).ToHexFromBytes();
-            
-            Assert.AreEqual(compressed, compressedCore);
+            Assert.ThrowsExactly<FormatException>(() => ZebraZ64CompressionHelper.Uncompress(data));
         }
     }
 }

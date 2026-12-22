@@ -1,5 +1,5 @@
 ﻿using System;
-using System.Linq;
+using System.Buffers;
 using System.Text;
 
 namespace BinaryKits.Zpl.Label.Helpers
@@ -18,59 +18,76 @@ namespace BinaryKits.Zpl.Label.Helpers
 
         public static byte[] HexToBytes(string hex)
         {
-            if (hex.IndexOfAny(new[] { '\r', '\n' }) != -1)
+            if (!ContainsLineBreak(hex))
             {
-                hex = hex.Replace("\n", string.Empty);
-                hex = hex.Replace("\r", string.Empty);
-            }
-            //Not Available on .NET standard and has much greater performance due to Vectorization. 
-#if NET5_0_OR_GREATER
-           return Convert.FromHexString(hex);
-#else
-            if (hex.Length % 2 == 1)
-            {
-                throw new Exception("The binary key cannot have an odd number of digits");
+                return Convert.FromHexString(hex);
             }
 
-            var array = new byte[hex.Length >> 1];
-            for (var i = 0; i < hex.Length >> 1; ++i)
+            var buffer = ArrayPool<char>.Shared.Rent(hex.Length);
+            try
             {
-                array[i] = (byte)((GetHexVal(hex[i << 1]) << 4) + GetHexVal(hex[(i << 1) + 1]));
+                var length = CopyWithoutLineBreaks(hex, buffer);
+                return Convert.FromHexString(buffer.AsSpan(0, length));
             }
-
-            return array;
-#endif
+            finally
+            {
+                ArrayPool<char>.Shared.Return(buffer);
+            }
         }
 
         public static string BytesToHex(byte[] bytes)
         {
-            //Not Available on .NET standard and has much greater performance due to Vectorization. 
-#if NET5_0_OR_GREATER
             return Convert.ToHexString(bytes);
-#else
-            var c = new char[bytes.Length * 2];
-            int b;
-            for (var i = 0; i < bytes.Length; i++)
-            {
-                b = bytes[i] >> 4;
-                c[i * 2] = (char)(55 + b + (b - 10 >> 31 & -7));
-                b = bytes[i] & 0xF;
-                c[i * 2 + 1] = (char)(55 + b + (b - 10 >> 31 & -7));
-            }
-
-            return new string(c);
-#endif
         }
 
-        private static int GetHexVal(char hex)
+        internal static bool ContainsLineBreak(ReadOnlySpan<char> value)
         {
-            int val = hex;
-            //For uppercase A-F letters:
-            //return val - (val < 58 ? 48 : 55);
-            //For lowercase a-f letters:
-            //return val - (val < 58 ? 48 : 87);
-            //Or the two combined, but a bit slower:
-            return val - (val < 58 ? 48 : val < 97 ? 55 : 87);
+            return value.IndexOfAny('\r', '\n') >= 0;
+        }
+
+        /// <summary>
+        /// Copy everything but \r and \n. The destination can be the source itself.
+        /// </summary>
+        /// <param name="source"></param>
+        /// <param name="destination"></param>
+        /// <returns>The number of characters copied</returns>
+        internal static int CopyWithoutLineBreaks(ReadOnlySpan<char> source, Span<char> destination)
+        {
+            var length = 0;
+
+            while (true)
+            {
+                var index = source.IndexOfAny('\r', '\n');
+                ReadOnlySpan<char> line = index < 0 ? source : source.Slice(0, index);
+
+                line.CopyTo(destination.Slice(length));
+                length += line.Length;
+
+                if (index < 0)
+                {
+                    return length;
+                }
+
+                source = source.Slice(index + 1);
+            }
+        }
+
+        /// <summary>
+        /// Decode Base64 without white space
+        /// </summary>
+        /// <param name="base64"></param>
+        /// <returns></returns>
+        internal static byte[] FromBase64(ReadOnlySpan<char> base64)
+        {
+            var padding = base64.EndsWith("==") ? 2 : base64.EndsWith("=") ? 1 : 0;
+            var bytes = new byte[Math.Max(0, base64.Length / 4 * 3 - padding)];
+
+            if (!Convert.TryFromBase64Chars(base64, bytes, out var bytesWritten) || bytesWritten != bytes.Length)
+            {
+                throw new FormatException("The data is not a valid Base64 string.");
+            }
+
+            return bytes;
         }
     }
 }

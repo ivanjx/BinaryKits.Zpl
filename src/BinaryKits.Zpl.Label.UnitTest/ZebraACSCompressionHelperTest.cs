@@ -1,5 +1,6 @@
 ﻿using BinaryKits.Zpl.Label.Helpers;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System;
 using System.Text;
 
 namespace BinaryKits.Zpl.Label.UnitTest
@@ -157,6 +158,17 @@ namespace BinaryKits.Zpl.Label.UnitTest
         }
 
         [TestMethod]
+        [DataRow(":", 2, DisplayName = "no line to repeat")]
+        [DataRow("AB:", 2, DisplayName = "incomplete line to repeat")]
+        [DataRow("KA,", 2, DisplayName = "line longer than the row")]
+        [DataRow(",", 1000000000, DisplayName = "row longer than a string")]
+        public void Uncompress_InvalidData_Throws(string compressed, int bytesPerRow)
+        {
+            Assert.Throws<Exception>(() => ZebraACSCompressionHelper.Uncompress(compressed, bytesPerRow));
+            Assert.Throws<Exception>(() => ZebraACSCompressionHelper.UncompressToBytes(compressed, bytesPerRow));
+        }
+
+        [TestMethod]
         public void Uncompress_CountsAddUp_Successful()
         {
             var uncompressed = ZebraACSCompressionHelper.Uncompress("zzhHFgY0GA", 451);
@@ -181,6 +193,10 @@ namespace BinaryKits.Zpl.Label.UnitTest
             Assert.IsLessThan(graphic.Length / 10, compressed.Length);
             Assert.Contains(":::", compressed);
             Assert.AreEqual(graphic.ToString(), ZebraACSCompressionHelper.Uncompress(compressed, bytesPerRow));
+
+            var bytes = graphic.ToString().ToBytesFromHex();
+            Assert.AreEqual(compressed, ZebraACSCompressionHelper.Compress(bytes, bytesPerRow));
+            CollectionAssert.AreEqual(bytes, ZebraACSCompressionHelper.UncompressToBytes(compressed, bytesPerRow));
         }
 
         /// <summary>

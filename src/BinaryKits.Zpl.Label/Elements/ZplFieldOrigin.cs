@@ -33,7 +33,12 @@ namespace BinaryKits.Zpl.Label.Elements
         public override IEnumerable<string> Render(ZplRenderOptions context)
         {
             //^FO50,50
-            return new string[] { $"^FO{context.Scale(this.PositionX)},{context.Scale(this.PositionY)},{RenderFieldJustification(this.FieldJustification)}".TrimEnd(',') };
+            if (this.FieldJustification == FieldJustification.None)
+            {
+                return new string[] { $"^FO{context.Scale(this.PositionX)},{context.Scale(this.PositionY)}" };
+            }
+
+            return new string[] { $"^FO{context.Scale(this.PositionX)},{context.Scale(this.PositionY)},{RenderFieldJustification(this.FieldJustification)}" };
         }
 
         /// <summary>
