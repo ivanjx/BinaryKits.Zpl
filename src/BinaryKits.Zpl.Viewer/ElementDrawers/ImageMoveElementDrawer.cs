@@ -28,7 +28,7 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                     return currentPosition;
                 }
 
-                SKBitmap image = SKBitmap.Decode(imageData);
+                using SKBitmap image = SKBitmap.Decode(imageData);
 
                 float x = imageMove.PositionX;
                 float y = imageMove.PositionY;

@@ -39,7 +39,6 @@ namespace BinaryKits.Zpl.Label.UnitTest
             Assert.ThrowsExactly<FormatException>(() => ZebraZ64CompressionHelper.Uncompress(data + "0" + crc, true), "more than 4 digits");
             CollectionAssert.AreEqual(new byte[] { 0xFF, 0x81, 0x00 }, ZebraZ64CompressionHelper.Uncompress(data + wrongCrc));
         }
-#if NET5_0_OR_GREATER
         [TestMethod]
         public void Compress_ValidData1_Successful()
         {
@@ -105,6 +104,5 @@ namespace BinaryKits.Zpl.Label.UnitTest
             
             Assert.AreEqual(compressed, compressedCore);
         }
-#endif
     }
 }

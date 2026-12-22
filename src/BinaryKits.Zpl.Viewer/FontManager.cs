@@ -4,8 +4,8 @@ using SkiaSharp;
 
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
+using System.Threading;
 
 namespace BinaryKits.Zpl.Viewer
 {
@@ -66,20 +66,27 @@ namespace BinaryKits.Zpl.Viewer
         private SKTypeface typeface0;
         internal SKTypeface Typeface0 {
             get {
-                this.typeface0 ??= this.GetDefaultTypeface("0");
-                return this.typeface0;
+                return this.typeface0 ?? LazyInitializer.EnsureInitialized(ref this.typeface0, () => this.GetDefaultTypeface("0"));
             }
         }
 
         private SKTypeface typefaceA;
         internal SKTypeface TypefaceA {
             get {
-                this.typefaceA ??= this.GetDefaultTypeface("A");
-                return this.typefaceA;
+                return this.typefaceA ?? LazyInitializer.EnsureInitialized(ref this.typefaceA, () => this.GetDefaultTypeface("A"));
             }
         }
 
-        public SKTypeface TypefaceGS { get; } = SKTypeface.FromStream(new MemoryStream(Resources.ZplGS));
+        private static readonly Lazy<SKTypeface> typefaceGS = new(() =>
+        {
+            using SKData data = SKData.CreateCopy(Resources.ZplGS);
+            return SKTypeface.FromData(data);
+        });
+
+        /// <summary>
+        /// Gets the graphic symbol typeface. It is shared by all font managers: do not dispose it.
+        /// </summary>
+        public SKTypeface TypefaceGS => typefaceGS.Value;
 
         public FontManager() {
             this.FontLoader = (fontName) => {

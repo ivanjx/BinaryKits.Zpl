@@ -5,8 +5,6 @@ using BinaryKits.Zpl.Viewer.Models;
 
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-using SkiaSharp;
-
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -14,7 +12,8 @@ using System.Linq;
 namespace BinaryKits.Zpl.Viewer.UnitTest
 {
     /// <summary>
-    /// Barcode commands added in this fork: ^BX parameters, ^B0, ^BQ defaults, ^BI and the ^BA check digit line.
+    /// Barcode commands changed in this fork: ^BX parameters, ^B0, ^BQ defaults, ^BI, ^BK start and stop characters and
+    /// the ^BA check digit line.
     /// </summary>
     [TestClass]
     public sealed class BarcodeCommandTest
@@ -57,7 +56,7 @@ namespace BinaryKits.Zpl.Viewer.UnitTest
             Assert.AreEqual(10, alternate.ErrorControl);
 
             byte[] alternateImage = Render(alternate);
-            Assert.IsNotEmpty(Decode(alternateImage), "aztec has ink");
+            Assert.IsNotEmpty(Common.DecodeInk(alternateImage), "aztec has ink");
             CollectionAssert.AreEqual(Render(aztec), alternateImage);
         }
 
@@ -89,11 +88,24 @@ namespace BinaryKits.Zpl.Viewer.UnitTest
         {
             ZplBarcodeIndustrial2of5 barcode = SingleElement<ZplBarcodeIndustrial2of5>("^XA^BY2,3^FO10,20^BIN,50,N^FD123^FS^XZ");
 
-            HashSet<(int X, int Y)> ink = Decode(Render(barcode));
+            HashSet<(int X, int Y)> ink = Common.DecodeInk(Render(barcode));
 
             Assert.AreEqual(10, ink.Min(o => o.X), "first bar");
             Assert.AreEqual(20, ink.Min(o => o.Y), "bar top");
             Assert.AreEqual(20 + 50 - 1, ink.Max(o => o.Y), "bar bottom");
+        }
+
+        [TestMethod]
+        [DataRow("^BKN,N,60,Y,N", 'A', 'A', DisplayName = "defaults")]
+        [DataRow("^BKN,N,60,Y,N,B", 'B', 'A', DisplayName = "start character only")]
+        [DataRow("^BKN,N,60,Y,N,C,D", 'C', 'D', DisplayName = "start and stop character")]
+        [DataRow("^BKN,N,60,Y,N,,D", 'A', 'D', DisplayName = "stop character only")]
+        public void CodabarReadsTheStartAndStopCharacters(string command, char expectedStart, char expectedStop)
+        {
+            ZplBarcodeAnsiCodabar barcode = SingleElement<ZplBarcodeAnsiCodabar>($"^XA^FO10,10{command}^FD123^FS^XZ");
+
+            Assert.AreEqual(expectedStart, barcode.StartCharacter);
+            Assert.AreEqual(expectedStop, barcode.StopCharacter);
         }
 
         [TestMethod]
@@ -126,27 +138,7 @@ namespace BinaryKits.Zpl.Viewer.UnitTest
         private static byte[] Render(ZplElementBase element)
         {
             using PrinterStorage storage = new();
-            ZplElementDrawer drawer = new(storage);
-            return drawer.Draw([element], 100, 50, 8);
-        }
-
-        private static HashSet<(int X, int Y)> Decode(byte[] png)
-        {
-            using SKBitmap bitmap = SKBitmap.Decode(png);
-            HashSet<(int X, int Y)> ink = [];
-
-            for (int y = 0; y < bitmap.Height; y++)
-            {
-                for (int x = 0; x < bitmap.Width; x++)
-                {
-                    if (bitmap.GetPixel(x, y).Alpha > 0)
-                    {
-                        ink.Add((x, y));
-                    }
-                }
-            }
-
-            return ink;
+            return Common.Render(storage, [element]);
         }
     }
 }

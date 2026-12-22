@@ -46,11 +46,6 @@ namespace BinaryKits.Zpl.Label.Elements
             IImageConverter imageConverter = default)
             : base(storageDevice)
         {
-            if (imageName.Length > 8)
-            {
-                new ArgumentException("maximum length of 8 characters exceeded", nameof(imageName));
-            }
-
             _extension = "GRF"; //Fixed
 
             ImageName = imageName;
@@ -77,10 +72,10 @@ namespace BinaryKits.Zpl.Label.Elements
 
                 if (context.ScaleFactor != 1)
                 {
-                    //var scaleWidth = (int)Math.Round(image.Width * context.ScaleFactor);
-                    //var scaleHeight = (int)Math.Round(image.Height * context.ScaleFactor);
+                    var scaleWidth = (int)Math.Round(image.Width * context.ScaleFactor);
+                    var scaleHeight = (int)Math.Round(image.Height * context.ScaleFactor);
 
-                    using (var resizedImage = new SKBitmap(image.Width / 2, image.Height / 2, image.ColorType, image.AlphaType))
+                    using (var resizedImage = new SKBitmap(scaleWidth, scaleHeight, image.ColorType, image.AlphaType))
                     {
                         image.ScalePixels(resizedImage, new SKSamplingOptions(SKCubicResampler.Mitchell));
                         objectData = EncodePng(resizedImage);

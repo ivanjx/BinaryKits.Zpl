@@ -106,10 +106,7 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                 BitMatrix result = VerticalScale(upscaled, pdf417.Height, bar_height);
 
                 using SKBitmap resizedImage = BitMatrixToSKBitmap(result, 1);
-                {
-                    byte[] png = resizedImage.Encode(SKEncodedImageFormat.Png, 100).ToArray();
-                    this.DrawBarcode(png, x, y, resizedImage.Width, resizedImage.Height, pdf417.FieldOrigin != null, pdf417.FieldOrientation);
-                }
+                this.DrawBarcode(resizedImage, x, y, resizedImage.Width, resizedImage.Height, pdf417.FieldOrigin != null, pdf417.FieldOrientation);
 
                 return this.CalculateNextDefaultPosition(x, y, resizedImage.Width, resizedImage.Height, pdf417.FieldOrigin != null, pdf417.FieldOrientation, currentPosition);
             }

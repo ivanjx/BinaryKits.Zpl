@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using BinaryKits.Zpl.Label.Helpers;
 using BinaryKits.Zpl.Viewer.DownloadedFonts;
 using BinaryKits.Zpl.Viewer.Models;
@@ -26,22 +25,6 @@ namespace BinaryKits.Zpl.Viewer.UnitTest
             "OFOOFO\r\n" +
             "OFOOFO\r\n" +
             "OOFFOO\r\n";
-
-        private static byte[] LoadTriumvirate()
-        {
-            string relativePath = Path.Combine("zplimgapi", "Resources", "Static", "Fonts", "Triumvirate-CondensedBold.ttf");
-
-            for (DirectoryInfo directory = new(AppContext.BaseDirectory); directory != null; directory = directory.Parent)
-            {
-                string path = Path.Combine(directory.FullName, relativePath);
-                if (File.Exists(path))
-                {
-                    return File.ReadAllBytes(path);
-                }
-            }
-
-            throw new FileNotFoundException(relativePath);
-        }
 
         private static AnalyzeInfo Analyze(PrinterStorage printerStorage, string zpl)
         {
@@ -190,7 +173,7 @@ namespace BinaryKits.Zpl.Viewer.UnitTest
         [DataRow("X", true)]
         public void DownloadObjectTrueTypeLandsAsOutlineFont(string fileName, bool z64)
         {
-            byte[] ttf = LoadTriumvirate();
+            byte[] ttf = Common.Triumvirate;
             string data = z64 ? ZebraZ64CompressionHelper.Compress(ttf) : ttf.ToHexFromBytes();
             using PrinterStorage printerStorage = new();
 
@@ -208,7 +191,7 @@ namespace BinaryKits.Zpl.Viewer.UnitTest
         [TestMethod]
         public void DownloadObjectRejectsBadZ64Crc()
         {
-            byte[] ttf = LoadTriumvirate();
+            byte[] ttf = Common.Triumvirate;
             string z64 = ZebraZ64CompressionHelper.Compress(ttf);
             string crc = z64.Substring(z64.LastIndexOf(':') + 1);
             string badZ64 = z64.Substring(0, z64.Length - crc.Length) + ((Convert.ToUInt16(crc, 16) + 1) & 0xFFFF).ToString("x4");
@@ -223,7 +206,7 @@ namespace BinaryKits.Zpl.Viewer.UnitTest
         [TestMethod]
         public void DownloadObjectRejectsWrongByteCount()
         {
-            byte[] ttf = LoadTriumvirate();
+            byte[] ttf = Common.Triumvirate;
             using PrinterStorage printerStorage = new();
 
             AnalyzeInfo analyzeInfo = Analyze(printerStorage, $"~DYR:X.TTF,A,T,{ttf.Length + 1},,{ttf.ToHexFromBytes()}");
@@ -246,7 +229,7 @@ namespace BinaryKits.Zpl.Viewer.UnitTest
         [TestMethod]
         public void DownloadObjectRedownloadReplaces()
         {
-            byte[] ttf = LoadTriumvirate();
+            byte[] ttf = Common.Triumvirate;
             string command = $"~DYE:X.TTF,A,T,{ttf.Length},,{ttf.ToHexFromBytes()}";
             using PrinterStorage printerStorage = new();
 
@@ -279,7 +262,7 @@ namespace BinaryKits.Zpl.Viewer.UnitTest
         [TestMethod]
         public void DownloadObjectChecksB64Crc()
         {
-            byte[] ttf = LoadTriumvirate();
+            byte[] ttf = Common.Triumvirate;
             string b64 = ZebraB64CompressionHelper.Compress(ttf);
             string crc = b64.Substring(b64.LastIndexOf(':') + 1);
             string badB64 = b64.Substring(0, b64.Length - crc.Length) + ((Convert.ToUInt16(crc, 16) + 1) & 0xFFFF).ToString("x4");
@@ -299,7 +282,7 @@ namespace BinaryKits.Zpl.Viewer.UnitTest
         [TestMethod]
         public void DownloadUnboundedAcceptsZ64()
         {
-            byte[] ttf = LoadTriumvirate();
+            byte[] ttf = Common.Triumvirate;
             using PrinterStorage printerStorage = new();
 
             AnalyzeInfo analyzeInfo = Analyze(printerStorage, $"~DUR:LOGO.TTF,{ttf.Length},{ZebraZ64CompressionHelper.Compress(ttf)}");
@@ -329,7 +312,7 @@ namespace BinaryKits.Zpl.Viewer.UnitTest
         [DataRow("~DT", "R:LOGO", "LOGO.DAT")]
         public void DownloadUnboundedTrueTypeLandsAsOutlineFont(string command, string name, string expectedFileName)
         {
-            byte[] ttf = LoadTriumvirate();
+            byte[] ttf = Common.Triumvirate;
             using PrinterStorage printerStorage = new();
 
             AnalyzeInfo analyzeInfo = Analyze(printerStorage, $"{command}{name},{ttf.Length},{ttf.ToHexFromBytes()}");

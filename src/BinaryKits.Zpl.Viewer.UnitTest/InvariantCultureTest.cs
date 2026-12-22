@@ -12,6 +12,7 @@ namespace BinaryKits.Zpl.Viewer.UnitTest
     /// ZPL decimals use a dot whatever the culture of the host (de-DE reads "2.5" as 25).
     /// </summary>
     [TestClass]
+    [DoNotParallelize]
     public sealed class InvariantCultureTest
     {
         private CultureInfo originalCulture;

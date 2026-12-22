@@ -1,13 +1,9 @@
 using BinaryKits.Zpl.Viewer.DownloadedFonts;
-using BinaryKits.Zpl.Viewer.Models;
 
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-using SkiaSharp;
-
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 
 namespace BinaryKits.Zpl.Viewer.UnitTest
@@ -47,7 +43,7 @@ namespace BinaryKits.Zpl.Viewer.UnitTest
         [TestMethod]
         public void OutlineFontDownloadedWithDyMatchesLabelaryMetrics()
         {
-            byte[] font = File.ReadAllBytes(FindTriumvirate());
+            byte[] font = Common.Triumvirate;
             string download = $"~DYE:TRI.TTF,A,T,{font.Length},,{Convert.ToHexString(font)}";
 
             HashSet<(int X, int Y)> ink = RenderInk($"{download}^XA^FO20,20^A@N,100,100,E:TRI.TTF^FDHH^FS^XZ");
@@ -79,8 +75,8 @@ namespace BinaryKits.Zpl.Viewer.UnitTest
             byte[] expected = Render("^XA^FO20,20^A@N,100,100,E:TRI.TTF^FDHH^FS^XZ", named);
             byte[] actual = Render("^XA^FO300,20^A@N,40,40,E:TRI.TTF^FDX^FS^FO20,20^A@N,100,100^FDHH^FS^XZ", carried);
 
-            HashSet<(int X, int Y)> expectedInk = Decode(expected);
-            HashSet<(int X, int Y)> actualInk = Decode(actual).Where(o => o.X < 300).ToHashSet();
+            HashSet<(int X, int Y)> expectedInk = Common.DecodeInk(expected);
+            HashSet<(int X, int Y)> actualInk = Common.DecodeInk(actual).Where(o => o.X < 300).ToHashSet();
             CollectionAssert.AreEquivalent(expectedInk.ToList(), actualInk.ToList());
         }
 
@@ -123,7 +119,7 @@ namespace BinaryKits.Zpl.Viewer.UnitTest
             byte[] fontA = Render("^XA^FO20,20^AAN,40,40^FDHH^FS^XZ", plain);
             byte[] fontB = Render("^XA^CFB^FO20,20^ABN,40,40^FDHH^FS^XZ", plain);
 
-            Assert.IsNotEmpty(Decode(fontA), "font A has ink");
+            Assert.IsNotEmpty(Common.DecodeInk(fontA), "font A has ink");
             CollectionAssert.AreNotEqual(fontA, fontB, "fonts A and B differ");
 
             CollectionAssert.AreEqual(fontA, Render($"^XA^FO20,20^A@N,40,40,{reference}^FDHH^FS^XZ", seeded), "no ^CF: font A");
@@ -133,7 +129,7 @@ namespace BinaryKits.Zpl.Viewer.UnitTest
         [TestMethod]
         public void FontAddedWithoutOwnershipSurvivesStorageDisposal()
         {
-            using ZplDownloadedOutlineFont font = new(File.ReadAllBytes(FindTriumvirate()));
+            using ZplDownloadedOutlineFont font = new(Common.Triumvirate);
             byte[] first;
 
             using (PrinterStorage storage = new())
@@ -145,14 +141,14 @@ namespace BinaryKits.Zpl.Viewer.UnitTest
             using PrinterStorage next = new();
             next.AddFont('E', "TRI.TTF", font, ownsFont: false);
 
-            Assert.AreEqual(61, GetSecondGlyphAdvance(Decode(first)), "drawn with the outline font");
+            Assert.AreEqual(61, GetSecondGlyphAdvance(Common.DecodeInk(first)), "drawn with the outline font");
             CollectionAssert.AreEqual(first, Render("^XA^FO20,20^A@N,100,100,E:TRI.TTF^FDHH^FS^XZ", next));
         }
 
         private static PrinterStorage CreateSeededStorage()
         {
             PrinterStorage storage = new();
-            storage.AddFont('E', "TRI.TTF", new ZplDownloadedOutlineFont(File.ReadAllBytes(FindTriumvirate())));
+            storage.AddFont('E', "TRI.TTF", new ZplDownloadedOutlineFont(Common.Triumvirate));
             return storage;
         }
 
@@ -182,38 +178,12 @@ namespace BinaryKits.Zpl.Viewer.UnitTest
 
         private static byte[] Render(string zpl, PrinterStorage storage)
         {
-            AnalyzeInfo analyzeInfo = new ZplAnalyzer(storage).Analyze(zpl);
-
-            Assert.IsEmpty(analyzeInfo.Errors, string.Join(Environment.NewLine, analyzeInfo.Errors));
-            Assert.HasCount(1, analyzeInfo.LabelInfos);
-
-            ZplElementDrawer drawer = new(storage);
-            return drawer.Draw(analyzeInfo.LabelInfos[0].ZplElements, 100, 50, Dpmm);
+            return Common.Render(zpl, dpmm: Dpmm, printerStorage: storage);
         }
 
         private static HashSet<(int X, int Y)> RenderInk(string zpl, PrinterStorage storage = null)
         {
-            using PrinterStorage ownStorage = storage == null ? new PrinterStorage() : null;
-            return Decode(Render(zpl, storage ?? ownStorage));
-        }
-
-        private static HashSet<(int X, int Y)> Decode(byte[] png)
-        {
-            using SKBitmap bitmap = SKBitmap.Decode(png);
-            HashSet<(int X, int Y)> ink = [];
-
-            for (int y = 0; y < bitmap.Height; y++)
-            {
-                for (int x = 0; x < bitmap.Width; x++)
-                {
-                    if (bitmap.GetPixel(x, y).Alpha > 0)
-                    {
-                        ink.Add((x, y));
-                    }
-                }
-            }
-
-            return ink;
+            return Common.DecodeInk(Render(zpl, storage));
         }
 
         private static int GetSecondGlyphAdvance(HashSet<(int X, int Y)> ink)
@@ -231,22 +201,6 @@ namespace BinaryKits.Zpl.Viewer.UnitTest
 
             Assert.HasCount(2, runStarts, "two separate H");
             return runStarts[1] - runStarts[0];
-        }
-
-        private static string FindTriumvirate()
-        {
-            string relativePath = Path.Combine("zplimgapi", "Resources", "Static", "Fonts", "Triumvirate-CondensedBold.ttf");
-
-            for (DirectoryInfo directory = new(AppContext.BaseDirectory); directory != null; directory = directory.Parent)
-            {
-                string path = Path.Combine(directory.FullName, relativePath);
-                if (File.Exists(path))
-                {
-                    return path;
-                }
-            }
-
-            throw new FileNotFoundException("Triumvirate-CondensedBold.ttf not found above the test directory.", relativePath);
         }
     }
 }

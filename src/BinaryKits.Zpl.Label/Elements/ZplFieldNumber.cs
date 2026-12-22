@@ -30,6 +30,19 @@ namespace BinaryKits.Zpl.Label.Elements
             FormatElement = formatElement;
         }
 
+        /// <summary>
+        /// Copy of the <see cref="FormatElement"/> with its data. The format element itself stays without data, a format
+        /// can be recalled more than once.
+        /// </summary>
+        /// <param name="content">String content</param>
+        public ZplElementBase CreateElement(string content)
+        {
+            ZplElementBase element = FormatElement.Clone();
+            ((IFormatElement)element).SetTemplateContent(content);
+
+            return element;
+        }
+
         public override IEnumerable<string> Render(ZplRenderOptions context)
         {
             var result = new List<string>();

@@ -41,6 +41,18 @@ namespace BinaryKits.Zpl.Label.UnitTest
             var output = renderEngine.ToZplString(new ZplRenderOptions { AddEmptyLineBeforeElementStart = true });
 
             Debug.WriteLine(output);
+            Assert.AreEqual(
+                "^XA\n^LH0,0\n\n" +
+                "^A0N,50,50\n^FO50,100\n^FD[_  ][LineBreak ][The quick fox jumps over the lazy dog.]^FS\n\n" +
+                "^FO400,700\n^GB100,100,5,B,0^FS\n\n" +
+                "^FO450,750\n^GB100,100,50,W,0^FS\n\n" +
+                "^FO400,700\n^GC100,5,B^FS\n\n" +
+                "^FO400,700\n^GD100,50,5,B,R^FS\n\n" +
+                "^FO400,700\n^GD50,100,5,B,R^FS\n\n" +
+                "^FO600,600\n^GSN,50,50^FDB^FS\n\n" +
+                "^FO200,800\n^BQN,2,2,Q,7\n^FDQA,MM,AAC-42^FS\n\n" +
+                "^FO200, 200^GB300, 200, 10 ^FS\n^XZ",
+                output);
         }
 
         [TestMethod]
@@ -77,6 +89,17 @@ namespace BinaryKits.Zpl.Label.UnitTest
             var output = new ZplEngine(elements).ToZplString(options);
 
             Debug.WriteLine(output);
+
+            var expected = new List<string>();
+            foreach (var x in new[] { 100, 200, 300 })
+            {
+                foreach (var y in new[] { 100, 200, 300 })
+                {
+                    expected.Add($"^FO{x},{y}\n^GB50,50,1,B,0^FS");
+                }
+            }
+
+            Assert.AreEqual("^XA\n^LH0,0\n" + string.Join("\n", expected) + "\n^XZ", output);
         }
 
         [TestMethod]
@@ -86,12 +109,47 @@ namespace BinaryKits.Zpl.Label.UnitTest
 
             var textField = new ZplTextField("AAA", 50, 100, ZplConstants.Font.Default);
             textField.Comments.Add("A important field");
+            textField.Comments.Add("^FO and ~DG are commands");
             elements.Add(textField);
+            elements.Add(new ZplGraphicBox(10, 20, 30, 40));
 
             var renderEngine = new ZplEngine(elements);
             var output = renderEngine.ToZplString(new ZplRenderOptions { DisplayComments = true });
+            var withoutComments = renderEngine.ToZplString(new ZplRenderOptions());
 
             Debug.WriteLine(output);
+
+            const string field = "^A0N,30,30\n^FO50,100\n^FDAAA^FS\n^FO10,20\n^GB30,40,1,B,0^FS\n^XZ";
+            Assert.AreEqual($"^XA\n^LH0,0\n^FX\n//A important field\n//[caret]FO and [tilde]DG are commands\n{field}", output);
+            Assert.AreEqual($"^XA\n^LH0,0\n{field}", withoutComments);
+        }
+
+        [TestMethod]
+        public void CompressedRenderingPutsEveryElementOnOneLine()
+        {
+            var elements = new List<ZplElementBase>
+            {
+                new ZplTextField("AAA", 50, 100, ZplConstants.Font.Default),
+                new ZplGraphicBox(10, 20, 30, 40)
+            };
+
+            var output = new ZplEngine(elements).ToZplString(new ZplRenderOptions { CompressedRendering = true });
+
+            Assert.AreEqual("^XA\n^LH0,0\n^A0N,30,30^FO50,100^FDAAA^FS\n^FO10,20^GB30,40,1,B,0^FS\n^XZ", output);
+        }
+
+        [TestMethod]
+        public void DisabledElementsAreNotRendered()
+        {
+            var elements = new List<ZplElementBase>
+            {
+                new ZplGraphicBox(1, 2, 3, 4) { IsEnabled = false },
+                new ZplGraphicBox(10, 20, 30, 40)
+            };
+
+            var output = new ZplEngine(elements).ToZplString(new ZplRenderOptions { AddEmptyLineBeforeElementStart = true });
+
+            Assert.AreEqual("^XA\n^LH0,0\n\n^FO10,20\n^GB30,40,1,B,0^FS\n^XZ", output);
         }
 
         [TestMethod]
@@ -116,6 +174,14 @@ namespace BinaryKits.Zpl.Label.UnitTest
             var output = renderEngine.ToZplString(new ZplRenderOptions { AddEmptyLineBeforeElementStart = true });
 
             Debug.WriteLine(output);
+            Assert.AreEqual(
+                "^XA\n^LH0,0\n\n" +
+                "^A0N,50,50\n^FO10,10\n^FD[_  ][LineBreak ][The quick fox jumps over the lazy dog.]^FS\n\n" +
+                "^A0N,50,50\n^FO10,50\n^FH^FD[_5F_7E_5E][LineBreak ][The quick fox jumps over the lazy dog.]^FS\n\n" +
+                "^A0N,50,50\n^FO10,150\n^FB500,9999,9999,L,0\n^FD[_  ][LineBreak ][The quick fox jumps over the lazy dog.]^FS\n\n" +
+                "^A0N,50,50\n^FO10,300\n^FB400,2,0,L,0\n^FD[_  ][LineBreak\\&][The quick fox jumps over the lazy dog.]^FS\n\n" +
+                "^A0N,50,50\n^FO10,600\n^TBN,400,100\n^FD[_  ][LineBreak ][The quick fox jumps over the lazy dog.]^FS\n^XZ",
+                output);
         }
 
         [TestMethod]

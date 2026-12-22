@@ -88,6 +88,10 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                     Color = SKColors.Black,
                     StrokeWidth = border
                 };
+                if (graphicEllipse.LineColor == LineColor.White)
+                {
+                    skPaint.Color = SKColors.White;
+                }
 
                 this.skCanvas.DrawOval(bounds, skPaint);
                 return this.CalculateNextDefaultPosition(x, y, width, height, graphicEllipse.FieldOrigin != null, FieldOrientation.Normal, currentPosition);

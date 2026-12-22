@@ -1,5 +1,6 @@
 ﻿using BinaryKits.Zpl.Label.Helpers;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System.Text;
 
 namespace BinaryKits.Zpl.Label.UnitTest
 {
@@ -65,6 +66,9 @@ namespace BinaryKits.Zpl.Label.UnitTest
         [DataRow(38, "gX")]
         [DataRow(39, "gY")]
         [DataRow(50, "hP")]
+        [DataRow(401, "zG")]
+        [DataRow(419, "zY")]
+        [DataRow(420, "zg")]
         [DataRow(642, "zrH")]
         [DataRow(800, "zz")]
         [DataRow(842, "zzhH")]
@@ -136,6 +140,62 @@ namespace BinaryKits.Zpl.Label.UnitTest
 
             var uncompressed = ZebraACSCompressionHelper.Uncompress(compressedData, 10);
             Assert.AreEqual("00000000000000000000000000000E\n", uncompressed);
+        }
+
+        [TestMethod]
+        [DataRow(",", "0000\n", DisplayName = "empty line of zeros")]
+        [DataRow("!", "1111\n", DisplayName = "empty line of ones")]
+        [DataRow("F,", "F000\n", DisplayName = "zeros to the end")]
+        [DataRow("F8!", "F811\n", DisplayName = "ones to the end")]
+        [DataRow("F,::", "F000\nF000\nF000\n", DisplayName = "repeated lines")]
+        [DataRow("F,:JA:", "F000\nF000\nAAAA\nAAAA\n", DisplayName = "repeat of the latest line")]
+        [DataRow("AB12:", "AB12\nAB12\n", DisplayName = "repeat of a line without counts")]
+        [DataRow("HaHb", "aabb\n", DisplayName = "lower case digits")]
+        public void Uncompress_FillsAndRepeats_Successful(string compressed, string expected)
+        {
+            Assert.AreEqual(expected, ZebraACSCompressionHelper.Uncompress(compressed, 2));
+        }
+
+        [TestMethod]
+        public void Uncompress_CountsAddUp_Successful()
+        {
+            var uncompressed = ZebraACSCompressionHelper.Uncompress("zzhHFgY0GA", 451);
+
+            Assert.AreEqual(new string('F', 842) + new string('0', 39) + "A", uncompressed);
+        }
+
+        [TestMethod]
+        public void CompressUncompress_LargeGraphic_Successful()
+        {
+            const int bytesPerRow = 300;
+            var graphic = new StringBuilder();
+
+            for (var row = 0; row < 200; row++)
+            {
+                graphic.Append(CreateRow(row, bytesPerRow * 2));
+                graphic.Append('\n');
+            }
+
+            var compressed = ZebraACSCompressionHelper.Compress(graphic.ToString(), bytesPerRow);
+
+            Assert.IsLessThan(graphic.Length / 10, compressed.Length);
+            Assert.Contains(":::", compressed);
+            Assert.AreEqual(graphic.ToString(), ZebraACSCompressionHelper.Uncompress(compressed, bytesPerRow));
+        }
+
+        /// <summary>
+        /// Blocks of 25 equal rows: blank, solid, all ones, one long run between two dots, and mixed runs.
+        /// </summary>
+        private static string CreateRow(int row, int length)
+        {
+            return (row / 25 % 5) switch
+            {
+                0 => new string('0', length),
+                1 => new string('F', length),
+                2 => new string('1', length),
+                3 => "8" + new string('0', length - 2) + "1",
+                _ => new string('A', 21) + "B" + new string('C', 419) + new string('0', length - 441)
+            };
         }
     }
 }

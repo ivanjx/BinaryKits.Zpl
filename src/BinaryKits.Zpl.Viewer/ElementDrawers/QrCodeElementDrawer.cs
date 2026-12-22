@@ -52,11 +52,6 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                 // support hand-rolled GS1
                 bool gs1Mode = false;
 
-                if (qrcode.HexadecimalIndicator != null)
-                {
-                    content = content.ReplaceHexEscapes(qrcode.HexadecimalIndicator.Value, internationalFont);
-                }
-
                 Match gs1Match = gs1Regex.Match(content);
                 if (gs1Match.Success)
                 {
@@ -79,8 +74,7 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
 
                 using SKBitmap resizedImage = BitMatrixToSKBitmap(result, qrcode.MagnificationFactor);
 
-                byte[] png = resizedImage.Encode(SKEncodedImageFormat.Png, 100).ToArray();
-                this.DrawBarcode(png, x, y + verticalQuietZone, resizedImage.Width, resizedImage.Height + 2 * verticalQuietZone, qrcode.FieldOrigin != null, qrcode.FieldOrientation);
+                this.DrawBarcode(resizedImage, x, y + verticalQuietZone, resizedImage.Width, resizedImage.Height + 2 * verticalQuietZone, qrcode.FieldOrigin != null, qrcode.FieldOrientation);
                 return this.CalculateNextDefaultPosition(x, y, resizedImage.Width, resizedImage.Height + 2 * verticalQuietZone, qrcode.FieldOrigin != null, qrcode.FieldOrientation, currentPosition);
             }
 

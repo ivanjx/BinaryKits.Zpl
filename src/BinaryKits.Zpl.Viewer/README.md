@@ -167,7 +167,6 @@ Find the List `elementAnalyzers` and instantiate your analyzer there.
 ### 7: Add an entry to `BinaryKits.Zpl.Viewer/ZPLElementDrawer.cs`
 Find the array `this._elementDrawers` and instantiate your drawer there.
 
-### 8: Create a test in to `BinaryKits.Zpl.Viewer.UnitTest/DrawerTest.cs`
-- todo: load data from BinaryKits.Zpl.Viewer.UnitTest/Data/zpl like in the webapi project
-- Use the `DefaultPrint` function when possible, you can pass dimensions, density and drawer options
-- todo: an empty custom file `BinaryKits.Zpl.Viewer.UnitTest/Data/zpl/custom.zpl2` is not under vcs to enable quick testing
+### 8: Add the barcode to `BinaryKits.Zpl.Viewer.UnitTest/BarcodeDrawTest.cs`
+- Add its ZPL to the list of symbologies and create the reference image as described in `BinaryKits.Zpl.Viewer.UnitTest/README.md`
+- Add a decode case when ZXing can read the symbology

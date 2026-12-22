@@ -41,7 +41,7 @@ namespace BinaryKits.Zpl.Viewer.CommandAnalyzers
                 printInterpretationLineAboveCode = this.ConvertBoolean(zplDataParts[4]);
             }
 
-            if (zplDataParts.Length > 5 && char.TryParse(zplDataParts[6], out char startChar))
+            if (zplDataParts.Length > 5 && char.TryParse(zplDataParts[5], out char startChar))
             {
                 startCharacter = startChar;
             }

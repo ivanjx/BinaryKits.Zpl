@@ -55,6 +55,16 @@ namespace BinaryKits.Zpl.Viewer
         private static readonly float zplDpi = 203.2f;
         private static readonly float pdfScaleFactor = pdfDpi / zplDpi;
 
+        /// <summary>
+        /// Inverts the color and keeps the alpha
+        /// </summary>
+        private static readonly SKColorFilter invertColorFilter = SKColorFilter.CreateColorMatrix([
+            -1f,  0f,  0f, 0f, 1f,
+            0f, -1f,  0f, 0f, 1f,
+            0f,  0f, -1f, 0f, 1f,
+            0f,  0f,  0f, 1f, 0f
+        ]);
+
         private readonly DrawerOptions drawerOptions;
         private readonly IPrinterStorage printerStorage;
 
@@ -86,14 +96,14 @@ namespace BinaryKits.Zpl.Viewer
             int labelImageWidth = Convert.ToInt32(labelWidth * printDensityDpmm);
             int labelImageHeight = Convert.ToInt32(labelHeight * printDensityDpmm);
 
+            SKImageInfo info = new(labelImageWidth, labelImageHeight);
+            using SKSurface surface = SKSurface.Create(info);
+
             //use SKNWayCanvas to be able to draw on multiple canvases
             using SKNWayCanvas skCanvas = new(labelImageWidth, labelImageHeight);
 
             //add Bitmap canvas
-            SKImageInfo info = new(labelImageWidth, labelImageHeight);
-            SKSurface surface = SKSurface.Create(info);
-            using SKCanvas skImageCanvas = surface.Canvas;
-            skCanvas.AddCanvas(skImageCanvas);
+            skCanvas.AddCanvas(surface.Canvas);
 
             //make sure to have a transparent canvas for SKBlendMode.Xor to work properly
             skCanvas.Clear(SKColors.Transparent);
@@ -159,24 +169,25 @@ namespace BinaryKits.Zpl.Viewer
             }
 
             //check if we need to apply an opaque background color
-            SKImage image = surface.Snapshot();
             if (drawerOptions.OpaqueBackground == true)
             {
                 using SKSurface surfaceWhiteBg = SKSurface.Create(info);
-                using SKCanvas skImageCanvasWhiteBg = surfaceWhiteBg.Canvas;
-                skImageCanvasWhiteBg.Clear(drawerOptions.BackgroundColor);
+                surfaceWhiteBg.Canvas.Clear(drawerOptions.BackgroundColor);
 
-                SKImage surfaceImage = surface.Snapshot();
-                SKPaint paint = new()
-                {
-                    BlendMode = SKBlendMode.SrcOver
-                };
-                skImageCanvasWhiteBg.DrawImage(surfaceImage, 0f, 0f, SKSamplingOptions.Default, paint);
+                using SKImage surfaceImage = surface.Snapshot();
+                surfaceWhiteBg.Canvas.DrawImage(surfaceImage, 0f, 0f, SKSamplingOptions.Default);
 
-                image = surfaceWhiteBg.Snapshot();
+                return this.EncodeSurface(surfaceWhiteBg);
             }
 
-            SKData imageData = image.Encode(drawerOptions.RenderFormat, drawerOptions.RenderQuality);
+            return this.EncodeSurface(surface);
+        }
+
+        private byte[] EncodeSurface(SKSurface surface)
+        {
+            using SKImage image = surface.Snapshot();
+            using SKData imageData = image.Encode(drawerOptions.RenderFormat, drawerOptions.RenderQuality);
+
             return imageData.ToArray();
         }
 
@@ -326,13 +337,7 @@ namespace BinaryKits.Zpl.Viewer
         {
             using (SKPaint paint = new())
             {
-                float[] inverter = [
-                    -1f,  0f,  0f, 0f, 1f,
-                    0f, -1f,  0f, 0f, 1f,
-                    0f,  0f, -1f, 0f, 1f,
-                    0f,  0f,  0f, 1f, 0f
-                ];
-                paint.ColorFilter = SKColorFilter.CreateColorMatrix(inverter);
+                paint.ColorFilter = invertColorFilter;
                 paint.BlendMode = SKBlendMode.Xor;
                 baseCanvas.DrawBitmap(bmToInvert, 0, 0, SKSamplingOptions.Default, paint);
             }

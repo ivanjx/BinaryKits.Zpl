@@ -139,6 +139,11 @@ namespace BinaryKits.Zpl.Label.Elements
             return value ? "Y" : "N";
         }
 
+        internal ZplElementBase Clone()
+        {
+            return (ZplElementBase)MemberwiseClone();
+        }
+
         public string ToZplString()
         {
             return ToZplString(new ZplRenderOptions());

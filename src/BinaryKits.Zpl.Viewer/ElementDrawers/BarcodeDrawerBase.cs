@@ -23,7 +23,7 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
         protected const float MIN_LABEL_MARGIN = 5f;
         protected const string INTERPRETATION_LINE_FONT_NAME = "A";
 
-        protected void DrawBarcode(byte[] barcodeImageData, float x, float y, int barcodeWidth, int barcodeHeight, bool useFieldOrigin, Label.FieldOrientation fieldOrientation)
+        protected void DrawBarcode(SKBitmap barcodeImage, float x, float y, int barcodeWidth, int barcodeHeight, bool useFieldOrigin, Label.FieldOrientation fieldOrientation)
         {
             using (new SKAutoCanvasRestore(this.skCanvas))
             {
@@ -42,7 +42,7 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                     this.skCanvas.Concat(matrix);
                 }
 
-                this.skCanvas.DrawBitmap(SKBitmap.Decode(barcodeImageData), x, y, SKSamplingOptions.Default);
+                this.skCanvas.DrawBitmap(barcodeImage, x, y, SKSamplingOptions.Default);
             }
         }
 
@@ -278,7 +278,7 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                 count += 1;
             }
 
-            result.AddRange(Enumerable.Repeat(last, narrow));
+            result.AddRange(Enumerable.Repeat(last, count == 1 ? narrow : wide));
             return result.ToArray();
         }
     }

@@ -1,15 +1,11 @@
 using BinaryKits.Zpl.Label;
 using BinaryKits.Zpl.Label.Elements;
 using BinaryKits.Zpl.Viewer.DownloadedFonts;
-using BinaryKits.Zpl.Viewer.ElementDrawers;
 
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-using SkiaSharp;
-
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 
 namespace BinaryKits.Zpl.Viewer.UnitTest
@@ -114,7 +110,7 @@ namespace BinaryKits.Zpl.Viewer.UnitTest
         public void DisposedSharedFontPrintsWithFontName()
         {
             using PrinterStorage storage = new();
-            using ZplDownloadedOutlineFont font = new(File.ReadAllBytes(FindTriumvirate()));
+            using ZplDownloadedOutlineFont font = new(Common.Triumvirate);
             storage.AddFont('E', "SHARED.TTF", font, ownsFont: false);
             font.Dispose();
 
@@ -236,7 +232,7 @@ namespace BinaryKits.Zpl.Viewer.UnitTest
             byte[] expected = Render(storage, new ZplTextField("HH", 50, 50, new ZplFont(5, 9, "A", fontFileName: "E:TRI.TTF")));
             byte[] actual = Render(storage, new ZplTextField("HH", 50, 50, new ZplFont(0, 0, "A", fontFileName: "E:TRI.TTF")));
 
-            Assert.IsNotEmpty(Decode(expected), "9×5 field has ink");
+            Assert.IsNotEmpty(Common.DecodeInk(expected), "9×5 field has ink");
             CollectionAssert.AreEqual(expected, actual);
         }
 
@@ -439,7 +435,7 @@ namespace BinaryKits.Zpl.Viewer.UnitTest
                     new ZplDownloadedBitmapGlyph(0x42, 1, 1, 0, 9, 8, [0x80])
                 ]));
 
-            storage.AddFont('E', "TRI.TTF", new ZplDownloadedOutlineFont(File.ReadAllBytes(FindTriumvirate())));
+            storage.AddFont('E', "TRI.TTF", new ZplDownloadedOutlineFont(Common.Triumvirate));
             storage.AddFont('E', "BAD.TTF", new ZplDownloadedOutlineFont([0x00, 0x01, 0x00, 0x00, 0xDE, 0xAD, 0xBE, 0xEF]));
 
             return storage;
@@ -501,32 +497,12 @@ namespace BinaryKits.Zpl.Viewer.UnitTest
 
         private static byte[] Render(PrinterStorage storage, params ZplElementBase[] elements)
         {
-            ZplElementDrawer drawer = new(storage, new DrawerOptions());
-            return drawer.Draw(elements, 100, 50, Dpmm);
+            return Common.Render(storage, elements, dpmm: Dpmm);
         }
 
         private static HashSet<(int X, int Y)> RenderInk(PrinterStorage storage, params ZplElementBase[] elements)
         {
-            return Decode(Render(storage, elements));
-        }
-
-        private static HashSet<(int X, int Y)> Decode(byte[] png)
-        {
-            using SKBitmap bitmap = SKBitmap.Decode(png);
-            HashSet<(int X, int Y)> ink = [];
-
-            for (int y = 0; y < bitmap.Height; y++)
-            {
-                for (int x = 0; x < bitmap.Width; x++)
-                {
-                    if (bitmap.GetPixel(x, y).Alpha > 0)
-                    {
-                        ink.Add((x, y));
-                    }
-                }
-            }
-
-            return ink;
+            return Common.DecodeInk(Render(storage, elements));
         }
 
         /// <summary>
@@ -558,22 +534,6 @@ namespace BinaryKits.Zpl.Viewer.UnitTest
             Assert.HasCount(2, runs, "two separate H");
 
             return runs[1].First - runs[0].First;
-        }
-
-        private static string FindTriumvirate()
-        {
-            string relativePath = Path.Combine("zplimgapi", "Resources", "Static", "Fonts", "Triumvirate-CondensedBold.ttf");
-
-            for (DirectoryInfo directory = new(AppContext.BaseDirectory); directory != null; directory = directory.Parent)
-            {
-                string path = Path.Combine(directory.FullName, relativePath);
-                if (File.Exists(path))
-                {
-                    return path;
-                }
-            }
-
-            throw new FileNotFoundException("Triumvirate-CondensedBold.ttf not found above the test directory.", relativePath);
         }
     }
 }

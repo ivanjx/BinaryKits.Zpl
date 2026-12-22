@@ -171,6 +171,23 @@ namespace BinaryKits.Zpl.Viewer
             for (int i = 0; i < cleanZpl.Length; i++)
             {
                 char c = cleanZpl[i];
+
+                // exactly one character, which may be a prefix itself; the next command can follow without the old prefix
+                if (IsPrefixChangeCommandBuffer(buffer, caret, tilde))
+                {
+                    if (char.ToUpperInvariant(buffer[2]) == 'C')
+                    {
+                        caret = c;
+                    }
+                    else
+                    {
+                        tilde = c;
+                    }
+
+                    buffer.Clear();
+                    continue;
+                }
+
                 bool isDataMatrixEscapeCharacter = c == tilde && IsDataMatrixCommandBuffer(buffer, caret);
                 if ((c == caret || c == tilde) && !isDataMatrixEscapeCharacter)
                 {
@@ -184,15 +201,7 @@ namespace BinaryKits.Zpl.Viewer
 
                         string commandLetters = command.Substring(1, 2).ToUpper();
 
-                        if (commandLetters == "CT")
-                        {
-                            tilde = command.Length > 3 ? command[3] : c;
-                        }
-                        else if (commandLetters == "CC")
-                        {
-                            caret = command.Length > 3 ? command[3] : c;
-                        }
-                        else if (!ignoredCommands.Contains(commandLetters))
+                        if (!ignoredCommands.Contains(commandLetters))
                         {
                             results.Add(command);
                         }
@@ -216,6 +225,17 @@ namespace BinaryKits.Zpl.Viewer
             }
 
             return results.ToArray();
+        }
+
+        /// <summary>
+        /// Whether the buffer is a complete ^CC or ^CT (or ~ form) without its parameter.
+        /// </summary>
+        private static bool IsPrefixChangeCommandBuffer(StringBuilder buffer, char caret, char tilde)
+        {
+            return buffer.Length == 3
+                && (buffer[0] == caret || buffer[0] == tilde)
+                && char.ToUpperInvariant(buffer[1]) == 'C'
+                && char.ToUpperInvariant(buffer[2]) is 'C' or 'T';
         }
 
         private static bool IsDataMatrixCommandBuffer(StringBuilder buffer, char caret)

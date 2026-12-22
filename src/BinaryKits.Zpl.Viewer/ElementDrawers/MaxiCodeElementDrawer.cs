@@ -44,8 +44,7 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                 bool[] data = MaxiCodeSymbology.Encode(content, maxiCode.Mode);
 
                 using SKBitmap image = DrawMaxiCode(data, printDensityDpmm);
-                byte[] png = image.Encode(SKEncodedImageFormat.Png, 100).ToArray();
-                this.DrawBarcode(png, x, y, image.Width, image.Height, maxiCode.FieldOrigin != null, maxiCode.FieldOrientation);
+                this.DrawBarcode(image, x, y, image.Width, image.Height, maxiCode.FieldOrigin != null, maxiCode.FieldOrientation);
                 return this.CalculateNextDefaultPosition(x, y, image.Width, image.Height, maxiCode.FieldOrigin != null, maxiCode.FieldOrientation, currentPosition);
             }
 

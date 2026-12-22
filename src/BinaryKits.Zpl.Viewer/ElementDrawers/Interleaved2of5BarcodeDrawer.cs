@@ -64,7 +64,7 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                         }
 
                         int digit = content[i] - '0';
-                        int weight = ((content.Length - i) % 2 == 0) ? 3 : 1;
+                        int weight = ((content.Length - i) % 2 == 0) ? 1 : 3;
                         sum += digit * weight;
                     }
 
@@ -83,8 +83,7 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                 int wide = (int)Math.Floor(barcode.WideBarToNarrowBarWidthRatio * narrow);
                 result = AdjustWidths(result, wide, narrow);
                 using SKBitmap resizedImage = BoolArrayToSKBitmap(result, barcode.Height);
-                byte[] png = resizedImage.Encode(SKEncodedImageFormat.Png, 100).ToArray();
-                this.DrawBarcode(png, x, y, resizedImage.Width, resizedImage.Height, barcode.FieldOrigin != null, barcode.FieldOrientation);
+                this.DrawBarcode(resizedImage, x, y, resizedImage.Width, resizedImage.Height, barcode.FieldOrigin != null, barcode.FieldOrientation);
 
                 if (barcode.PrintInterpretationLine)
                 {

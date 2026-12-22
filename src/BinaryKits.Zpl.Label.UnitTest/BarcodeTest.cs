@@ -153,6 +153,7 @@ namespace BinaryKits.Zpl.Label.UnitTest
         }
 
         [TestMethod]
+        [DoNotParallelize]
         public void BarcodeRatioUsesDotInAnyCulture()
         {
             var originalCulture = CultureInfo.CurrentCulture;

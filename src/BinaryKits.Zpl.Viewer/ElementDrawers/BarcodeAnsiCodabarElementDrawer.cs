@@ -1,12 +1,11 @@
 ﻿using BinaryKits.Zpl.Label;
 using BinaryKits.Zpl.Label.Elements;
 using BinaryKits.Zpl.Viewer.Helpers;
+using BinaryKits.Zpl.Viewer.Symologies;
 
 using SkiaSharp;
 
 using System;
-
-using ZXing.OneD;
 
 namespace BinaryKits.Zpl.Viewer.ElementDrawers
 {
@@ -31,7 +30,6 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                 char start = barcode.StartCharacter;
                 char end = barcode.StopCharacter;
                 string content = barcode.Content.Trim('*');
-                string interpretation = $"{start}{content}{end}";
 
                 if (string.IsNullOrEmpty(content))
                 {
@@ -49,14 +47,12 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                     content = content.ReplaceHexEscapes(hexIndicator, internationalFont);
                 }
 
-                CodaBarWriter writer = new();
-                bool[] result = writer.encode(content);
+                (bool[] result, string interpretation) = CodabarSymbology.Encode(content, start, end);
                 int narrow = barcode.ModuleWidth;
                 int wide = (int)Math.Floor(barcode.WideBarToNarrowBarWidthRatio * narrow);
                 result = AdjustWidths(result, wide, narrow);
                 using SKBitmap resizedImage = BoolArrayToSKBitmap(result, barcode.Height);
-                byte[] png = resizedImage.Encode(SKEncodedImageFormat.Png, 100).ToArray();
-                this.DrawBarcode(png, x, y, resizedImage.Width, resizedImage.Height, barcode.FieldOrigin != null, barcode.FieldOrientation);
+                this.DrawBarcode(resizedImage, x, y, resizedImage.Width, resizedImage.Height, barcode.FieldOrigin != null, barcode.FieldOrientation);
 
                 if (barcode.PrintInterpretationLine)
                 {

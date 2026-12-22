@@ -128,7 +128,10 @@ namespace BinaryKits.Zpl.Viewer.Helpers
                     }
                 }
 
-                bytes.AddRange(charset.GetBytes(c.ToString()));
+                // The two halves of a surrogate pair cannot be encoded on their own
+                int length = char.IsSurrogatePair(text, i) ? 2 : 1;
+                bytes.AddRange(charset.GetBytes(text.Substring(i, length)));
+                i += length - 1;
             }
 
             return charset.GetString(bytes.ToArray());

@@ -39,21 +39,14 @@ namespace BinaryKits.Zpl.Viewer.UnitTest
 
         private static int CountBlackDots(string zpl)
         {
-            using PrinterStorage storage = new();
-            AnalyzeInfo analyzeInfo = new ZplAnalyzer(storage).Analyze(zpl);
-            ZplElementDrawer drawer = new(storage);
-            using SKBitmap bitmap = SKBitmap.Decode(drawer.Draw(analyzeInfo.LabelInfos[0].ZplElements, 100, 50, 8));
+            using SKBitmap bitmap = Common.Decode(Common.Render(zpl));
             int count = 0;
 
-            for (int y = 0; y < bitmap.Height; y++)
+            foreach (SKColor color in Common.GetPixels(bitmap))
             {
-                for (int x = 0; x < bitmap.Width; x++)
+                if (color.Alpha > 0 && color.Red < 128)
                 {
-                    SKColor color = bitmap.GetPixel(x, y);
-                    if (color.Alpha > 0 && color.Red < 128)
-                    {
-                        count++;
-                    }
+                    count++;
                 }
             }
 

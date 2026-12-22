@@ -75,8 +75,7 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                 EAN13Writer writer = new();
                 bool[] result = writer.encode(content.PadLeft(12, '0'));
                 using SKBitmap resizedImage = BoolArrayToSKBitmap(result, barcode.Height, barcode.ModuleWidth);
-                byte[] png = resizedImage.Encode(SKEncodedImageFormat.Png, 100).ToArray();
-                this.DrawBarcode(png, x, y, resizedImage.Width, resizedImage.Height, barcode.FieldOrigin != null, barcode.FieldOrientation);
+                this.DrawBarcode(resizedImage, x, y, resizedImage.Width, resizedImage.Height, barcode.FieldOrigin != null, barcode.FieldOrientation);
 
                 if (barcode.PrintInterpretationLine)
                 {
@@ -136,8 +135,7 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                     int bitmapSpacing = moduleWidth * 7;
 
                     using SKBitmap bitmapGuardImage = BoolArrayWithMaskToSKBitmap(data, guards, (int)(bitmapMargin + metrics.RenderedGlyphHeight / 2f), moduleWidth);
-                    byte[] bitmapGuardPng = bitmapGuardImage.Encode(SKEncodedImageFormat.Png, 100).ToArray();
-                    this.skCanvas.DrawBitmap(SKBitmap.Decode(bitmapGuardPng), x, y + barcodeHeight, SKSamplingOptions.Default);
+                    this.skCanvas.DrawBitmap(bitmapGuardImage, x, y + barcodeHeight, SKSamplingOptions.Default);
 
                     using SKPaint paint = ZplBitmapFontRenderer.CreatePaint(false);
                     for (int i = 0; i < interpretation.Length; i++)
@@ -173,8 +171,7 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                 int spacing = moduleWidth * 7;
 
                 using SKBitmap guardImage = BoolArrayWithMaskToSKBitmap(data, guards, (int)(margin + textBounds.Height / 2), moduleWidth);
-                byte[] guardPng = guardImage.Encode(SKEncodedImageFormat.Png, 100).ToArray();
-                this.skCanvas.DrawBitmap(SKBitmap.Decode(guardPng), x, y + barcodeHeight, SKSamplingOptions.Default);
+                this.skCanvas.DrawBitmap(guardImage, x, y + barcodeHeight, SKSamplingOptions.Default);
 
                 for (int i = 0; i < interpretation.Length; i++)
                 {

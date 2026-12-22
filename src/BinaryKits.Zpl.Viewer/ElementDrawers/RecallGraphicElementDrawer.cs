@@ -37,7 +37,7 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                     y = currentPosition.Y;
                 }
 
-                SKBitmap bitmap = SKBitmap.Decode(imageData);
+                using SKBitmap bitmap = SKBitmap.Decode(imageData);
                 float width = bitmap.Width * recallGraphic.MagnificationFactorX;
                 float height = bitmap.Height * recallGraphic.MagnificationFactorY;
 

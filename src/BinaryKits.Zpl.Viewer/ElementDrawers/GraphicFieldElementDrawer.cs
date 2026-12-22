@@ -23,7 +23,7 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
             if (element is ZplGraphicField graphicField)
             {
                 byte[] imageData = ByteHelper.HexToBytes(graphicField.Data);
-                SKBitmap image = SKBitmap.Decode(imageData);
+                using SKBitmap image = SKBitmap.Decode(imageData);
 
                 float x = graphicField.PositionX;
                 float y = graphicField.PositionY;

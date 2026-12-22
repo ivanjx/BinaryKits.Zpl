@@ -27,7 +27,7 @@ namespace BinaryKits.Zpl.Viewer
 
                 if (rawLabelInfo.DownloadFormatName != null)
                 {
-                    templateFormats.Add(rawLabelInfo.DownloadFormatName, labelInfo);
+                    templateFormats[rawLabelInfo.DownloadFormatName] = labelInfo;
                 }
                 else
                 {
@@ -57,8 +57,7 @@ namespace BinaryKits.Zpl.Viewer
                     {
                         if (elements[i] is ZplFieldNumber fieldNumber && fieldNumber.Number == recallFieldNumber.Number)
                         {
-                            ((IFormatElement)fieldNumber.FormatElement).SetTemplateContent(recallFieldNumber.Text);
-                            elements[i] = fieldNumber.FormatElement;
+                            elements[i] = fieldNumber.CreateElement(recallFieldNumber.Text);
                         }
                     }
                 }
@@ -103,8 +102,7 @@ namespace BinaryKits.Zpl.Viewer
                             (e as ZplRecallFieldNumber)?.Number == fieldNumber.Number);
                         if (recallFieldNumber != null)
                         {
-                            ((IFormatElement)fieldNumber.FormatElement).SetTemplateContent(recallFieldNumber.Text);
-                            yield return fieldNumber.FormatElement;
+                            yield return fieldNumber.CreateElement(recallFieldNumber.Text);
                         }
                     }
                 }
