@@ -1,9 +1,14 @@
 ﻿using BinaryKits.Zpl.Label.Elements;
 
+using System.Text.RegularExpressions;
+
 namespace BinaryKits.Zpl.Viewer.CommandAnalyzers
 {
     public class ImageMoveZplCommandAnalyzer : ZplCommandAnalyzerBase
     {
+        // Like ^XG, but the extension is optional: ~DY can store an object without one
+        private static readonly Regex commandRegex = new(@"^\^IM(\w:)?([^\s:.,][^:,]*)(?:,.*)?$", RegexOptions.Compiled);
+
         public ImageMoveZplCommandAnalyzer() : base("^IM") { }
 
         ///<inheritdoc/>
@@ -23,14 +28,17 @@ namespace BinaryKits.Zpl.Viewer.CommandAnalyzers
                 useDefaultPosition = virtualPrinter.NextElementPosition.UseDefaultPosition;
             }
 
-            string zplCommandData = zplCommand.Substring(this.PrinterCommandPrefix.Length);
+            Match commandMatch = commandRegex.Match(zplCommand);
 
-            //Get StorageDevice
-            char storageDevice = zplCommandData[0];
+            if (commandMatch.Success)
+            {
+                char storageDevice = commandMatch.Groups[1].Success ? commandMatch.Groups[1].Value[0] : 'R';
+                string objectName = commandMatch.Groups[2].Value;
 
-            string objectName = zplCommandData.Substring(2);
+                return new ZplImageMove(x, y, storageDevice, objectName, string.Empty, bottomToTop, useDefaultPosition);
+            }
 
-            return new ZplImageMove(x, y, storageDevice, objectName, string.Empty, bottomToTop, useDefaultPosition);
+            return null;
         }
     }
 }
