@@ -68,6 +68,46 @@ namespace BinaryKits.Zpl.Viewer.UnitTest
             CollectionAssert.AreEquivalent(expected.ToList(), Common.DecodeInk(Common.Render(printerStorage, elements, options)).ToList());
         }
 
+        [TestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        public void EncoderOptionsKeepThePixels(bool opaque)
+        {
+            const string zpl = "^XA^FO10,10^GB80,60,8^FS^FO20,90^A0N,40^FDTEXT^FS^FO40,40^FR^GC60,10^FS^XZ";
+
+            byte[] Render(Action<DrawerOptions> configure)
+            {
+                DrawerOptions options = Common.CreateFixedFontOptions();
+                options.OpaqueBackground = opaque;
+                configure(options);
+
+                return Common.Render(zpl, options, width: 30, height: 20);
+            }
+
+            byte[] expected = Render(_ => { });
+            byte[] png = Render(options => options.PngEncoderOptions = new SKPngEncoderOptions(SKPngEncoderFilterFlags.Sub, 1));
+            byte[] webp = Render(options =>
+            {
+                options.RenderFormat = SKEncodedImageFormat.Webp;
+                options.WebpEncoderOptions = new SKWebpEncoderOptions(SKWebpEncoderCompression.Lossless, 0);
+            });
+
+            CollectionAssert.AreNotEqual(expected, png);
+
+            AssertSamePixels(expected, SKEncodedImageFormat.Png, png);
+            AssertSamePixels(expected, SKEncodedImageFormat.Webp, webp);
+        }
+
+        private static void AssertSamePixels(byte[] expected, SKEncodedImageFormat format, byte[] actual)
+        {
+            using SKCodec codec = SKCodec.Create(new SKMemoryStream(actual));
+            using SKBitmap expectedBitmap = Common.Decode(expected);
+            using SKBitmap actualBitmap = Common.Decode(actual);
+
+            Assert.AreEqual(format, codec.EncodedFormat);
+            CollectionAssert.AreEqual(expectedBitmap.Bytes, actualBitmap.Bytes);
+        }
+
         /// <summary>
         /// White and black ^FR boxes with rounded corners, from https://github.com/BinaryKits/BinaryKits.Zpl/pull/64
         /// </summary>

@@ -22,6 +22,9 @@ namespace BinaryKits.Zpl.Viewer.Helpers
 
         private static readonly ConditionalWeakTable<SKTypeface, ShapingFont> shapingFonts = new();
 
+        [ThreadStatic]
+        private static HarfBuzzSharp.Buffer shapingBuffer;
+
         /// <summary>
         /// Draws shaped text; <paramref name="characterGap"/> dots are added after every character (^FP).
         /// </summary>
@@ -40,31 +43,33 @@ namespace BinaryKits.Zpl.Viewer.Helpers
                 return;
             }
 
-            if (!TryShapeText(text, font, characterGap, out ushort[] glyphs, out SKPoint[] positions, out float width))
-            {
-                if (characterGap == 0)
-                {
-                    canvas.DrawText(text, x, y, textAlign, font, paint);
-                    return;
-                }
+            font.ShapeText(text, characterGap).Draw(canvas, x, y, textAlign, paint);
+        }
 
-                GetUnshapedGlyphs(text, font, characterGap, out glyphs, out positions, out width);
+        /// <summary>
+        /// Shapes a text that is measured and drawn; <paramref name="characterGap"/> dots are added after every
+        /// character (^FP).
+        /// </summary>
+        internal static ShapedText ShapeText(this SKFont font, string text, float characterGap = 0)
+        {
+            if (string.IsNullOrEmpty(text))
+            {
+                return new ShapedText(font, "", [], [], 0);
             }
 
-            float alignOffset = textAlign switch
+            if (TryShapeText(text, font, characterGap, out ushort[] glyphs, out SKPoint[] positions, out float width))
             {
-                SKTextAlign.Center => width / 2,
-                SKTextAlign.Right => width,
-                _ => 0
-            };
+                return new ShapedText(font, text, glyphs, positions, width);
+            }
 
-            using SKTextBlobBuilder builder = new();
-            SKPositionedRunBuffer run = builder.AllocatePositionedRun(font, glyphs.Length);
-            run.SetGlyphs(glyphs);
-            run.SetPositions(positions);
+            if (characterGap == 0)
+            {
+                return new ShapedText(font, text, null, null, font.MeasureText(text));
+            }
 
-            using SKTextBlob textBlob = builder.Build();
-            canvas.DrawText(textBlob, x - alignOffset, y, paint);
+            GetUnshapedGlyphs(text, font, characterGap, out glyphs, out positions, out width);
+
+            return new ShapedText(font, text, glyphs, positions, width);
         }
 
         /// <summary>
@@ -72,7 +77,23 @@ namespace BinaryKits.Zpl.Viewer.Helpers
         /// </summary>
         public static float MeasureShapedText(this SKFont font, string text)
         {
-            return font.MeasureShapedText(text, 0, out _);
+            if (string.IsNullOrEmpty(text))
+            {
+                return 0;
+            }
+
+            if (!TryShape(text, font, out HarfBuzzSharp.Buffer buffer, out float scaleX, out _))
+            {
+                return font.MeasureText(text);
+            }
+
+            float width = 0;
+            foreach (HarfBuzzSharp.GlyphPosition glyphPosition in buffer.GetGlyphPositionSpan())
+            {
+                width += glyphPosition.XAdvance * scaleX;
+            }
+
+            return width;
         }
 
         /// <summary>
@@ -90,38 +111,10 @@ namespace BinaryKits.Zpl.Viewer.Helpers
         /// </summary>
         public static float MeasureShapedText(this SKFont font, string text, float characterGap, out SKRect bounds)
         {
-            bounds = SKRect.Empty;
+            ShapedText shapedText = font.ShapeText(text, characterGap);
+            bounds = shapedText.MeasureBounds();
 
-            if (string.IsNullOrEmpty(text))
-            {
-                return 0;
-            }
-
-            if (!TryShapeText(text, font, characterGap, out ushort[] glyphs, out SKPoint[] positions, out float width))
-            {
-                if (characterGap == 0)
-                {
-                    return font.MeasureText(text, out bounds);
-                }
-
-                GetUnshapedGlyphs(text, font, characterGap, out glyphs, out positions, out width);
-            }
-
-            font.GetGlyphWidths(glyphs, out SKRect[] glyphBounds, null);
-
-            for (int i = 0; i < glyphs.Length; i++)
-            {
-                SKRect glyphBound = glyphBounds[i];
-                if (glyphBound.IsEmpty)
-                {
-                    continue;
-                }
-
-                glyphBound.Offset(positions[i]);
-                bounds = bounds.IsEmpty ? glyphBound : SKRect.Union(bounds, glyphBound);
-            }
-
-            return width;
+            return shapedText.Width;
         }
 
         /// <summary>
@@ -159,28 +152,13 @@ namespace BinaryKits.Zpl.Viewer.Helpers
             positions = null;
             width = 0;
 
-            if (font.Typeface == null)
+            if (!TryShape(text, font, out HarfBuzzSharp.Buffer buffer, out float scaleX, out float scaleY))
             {
                 return false;
             }
-
-            ShapingFont shapingFont = shapingFonts.GetValue(font.Typeface, CreateShapingFont);
-            if (shapingFont.Font == null)
-            {
-                return false;
-            }
-
-            using HarfBuzzSharp.Buffer buffer = new();
-            buffer.AddUtf16(text);
-            buffer.GuessSegmentProperties();
-            shapingFont.Font.Shape(buffer, shapingFeatures);
 
             ReadOnlySpan<HarfBuzzSharp.GlyphInfo> glyphInfos = buffer.GetGlyphInfoSpan();
             ReadOnlySpan<HarfBuzzSharp.GlyphPosition> glyphPositions = buffer.GetGlyphPositionSpan();
-
-            // The HarfBuzz font is scaled to one unit per font unit
-            float scaleY = font.Size / shapingFont.UnitsPerEm;
-            float scaleX = scaleY * font.ScaleX;
 
             glyphs = new ushort[glyphInfos.Length];
             positions = new SKPoint[glyphInfos.Length];
@@ -206,6 +184,40 @@ namespace BinaryKits.Zpl.Viewer.Helpers
             }
 
             width = penX;
+
+            return true;
+        }
+
+        /// <summary>
+        /// Shapes the text into the buffer of the thread, which is valid until the next call. The scales convert its
+        /// font units to dots.
+        /// </summary>
+        private static bool TryShape(string text, SKFont font, out HarfBuzzSharp.Buffer buffer, out float scaleX, out float scaleY)
+        {
+            buffer = null;
+            scaleX = 0;
+            scaleY = 0;
+
+            if (font.Typeface == null)
+            {
+                return false;
+            }
+
+            ShapingFont shapingFont = shapingFonts.GetValue(font.Typeface, CreateShapingFont);
+            if (shapingFont.Font == null)
+            {
+                return false;
+            }
+
+            buffer = shapingBuffer ??= new HarfBuzzSharp.Buffer();
+            buffer.ClearContents();
+            buffer.AddUtf16(text);
+            buffer.GuessSegmentProperties();
+            shapingFont.Font.Shape(buffer, shapingFeatures);
+
+            // The HarfBuzz font is scaled to one unit per font unit
+            scaleY = font.Size / shapingFont.UnitsPerEm;
+            scaleX = scaleY * font.ScaleX;
 
             return true;
         }

@@ -65,7 +65,7 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
 
                 EAN8Writer writer = new();
                 bool[] result = writer.encode(content);
-                using SKBitmap resizedImage = BoolArrayToSKBitmap(result, barcode.Height, barcode.ModuleWidth);
+                using BarcodeImage resizedImage = BarcodeImage.FromModules(result, barcode.Height, barcode.ModuleWidth);
                 this.DrawBarcode(resizedImage, x, y, resizedImage.Width, resizedImage.Height, barcode.FieldOrigin != null, barcode.FieldOrientation);
 
                 if (barcode.PrintInterpretationLine)
@@ -124,8 +124,8 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                     float bitmapMargin = MIN_LABEL_MARGIN;
                     int bitmapSpacing = moduleWidth * 7;
 
-                    using SKBitmap bitmapGuardImage = BoolArrayToSKBitmap(guards, (int)(bitmapMargin + metrics.RenderedGlyphHeight / 2f), moduleWidth);
-                    this.skCanvas.DrawBitmap(bitmapGuardImage, x, y + barcodeHeight, SKSamplingOptions.Default);
+                    using BarcodeImage bitmapGuardImage = BarcodeImage.FromModules(guards, (int)(bitmapMargin + metrics.RenderedGlyphHeight / 2f), moduleWidth);
+                    bitmapGuardImage.Draw(this.skCanvas, x, y + barcodeHeight);
 
                     using SKPaint paint = ZplBitmapFontRenderer.CreatePaint(false);
                     float bitmapBaseX = x + moduleWidth * 3;
@@ -158,8 +158,8 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                 float margin = Math.Max((skFont.Spacing - textBounds.Height) / 2, MIN_LABEL_MARGIN);
                 int spacing = moduleWidth * 7;
 
-                using SKBitmap guardImage = BoolArrayToSKBitmap(guards, (int)(margin + textBounds.Height / 2), moduleWidth);
-                this.skCanvas.DrawBitmap(guardImage, x, y + barcodeHeight, SKSamplingOptions.Default);
+                using BarcodeImage guardImage = BarcodeImage.FromModules(guards, (int)(margin + textBounds.Height / 2), moduleWidth);
+                guardImage.Draw(this.skCanvas, x, y + barcodeHeight);
 
                 float baseX = x + moduleWidth * 3;
                 for (int i = 0; i < interpretation.Length; i++)

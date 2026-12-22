@@ -26,6 +26,18 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
         public int RenderQuality { get; set; } = 80;
 
         /// <summary>
+        /// Gets or sets the encoder options for <see cref="SKEncodedImageFormat.Png"/>, or null for the defaults. A low
+        /// zlib level is much faster and the file is larger.
+        /// </summary>
+        public SKPngEncoderOptions? PngEncoderOptions { get; set; }
+
+        /// <summary>
+        /// Gets or sets the encoder options for <see cref="SKEncodedImageFormat.Webp"/>, or null to use
+        /// <see cref="RenderQuality"/>.
+        /// </summary>
+        public SKWebpEncoderOptions? WebpEncoderOptions { get; set; }
+
+        /// <summary>
         /// Applies label over a white background after rendering all elements
         /// </summary>
         public bool OpaqueBackground { get; set; } = false;

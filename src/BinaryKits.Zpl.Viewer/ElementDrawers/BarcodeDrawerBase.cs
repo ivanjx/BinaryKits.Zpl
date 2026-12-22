@@ -5,10 +5,6 @@ using BinaryKits.Zpl.Viewer.Helpers;
 using SkiaSharp;
 
 using System;
-using System.Collections.Generic;
-using System.Linq;
-
-using ZXing.Common;
 
 namespace BinaryKits.Zpl.Viewer.ElementDrawers
 {
@@ -23,7 +19,7 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
         protected const float MIN_LABEL_MARGIN = 5f;
         protected const string INTERPRETATION_LINE_FONT_NAME = "A";
 
-        protected void DrawBarcode(SKBitmap barcodeImage, float x, float y, int barcodeWidth, int barcodeHeight, bool useFieldOrigin, Label.FieldOrientation fieldOrientation)
+        private protected void DrawBarcode(BarcodeImage barcodeImage, float x, float y, int barcodeWidth, int barcodeHeight, bool useFieldOrigin, Label.FieldOrientation fieldOrientation)
         {
             using (new SKAutoCanvasRestore(this.skCanvas))
             {
@@ -42,7 +38,7 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                     this.skCanvas.Concat(matrix);
                 }
 
-                this.skCanvas.DrawBitmap(barcodeImage, x, y, SKSamplingOptions.Default);
+                barcodeImage.Draw(this.skCanvas, x, y);
             }
         }
 
@@ -219,58 +215,22 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
             return matrix;
         }
 
-        protected static SKBitmap BoolArrayToSKBitmap(bool[] array, int height, int moduleWidth = 1)
-        {
-            using SKBitmap image = new(array.Length, 1);
-            for (int col = 0; col < array.Length; col++)
-            {
-                SKColor color = array[col] ? SKColors.Black : SKColors.Transparent;
-                image.SetPixel(col, 0, color);
-            }
-
-            SKSamplingOptions sampling = new(SKFilterMode.Nearest);
-            return image.Resize(new SKSizeI(image.Width * moduleWidth, height), sampling);
-        }
-
-        protected static SKBitmap BoolArrayWithMaskToSKBitmap(bool[] array, bool[] mask, int height, int moduleWidth = 1)
-        {
-            using SKBitmap image = new(array.Length, 1);
-            for (int col = 0; col < array.Length; col++)
-            {
-                SKColor color = array[col] && mask[col] ? SKColors.Black : SKColors.Transparent;
-                image.SetPixel(col, 0, color);
-            }
-
-            SKSamplingOptions sampling = new(SKFilterMode.Nearest);
-            return image.Resize(new SKSizeI(image.Width * moduleWidth, height), sampling);
-        }
-
-        protected static SKBitmap BitMatrixToSKBitmap(BitMatrix matrix, int pixelScale)
-        {
-            using SKBitmap image = new(matrix.Width, matrix.Height);
-            for (int row = 0; row < matrix.Height; row++)
-            {
-                for (int col = 0; col < matrix.Width; col++)
-                {
-                    SKColor color = matrix[col, row] ? SKColors.Black : SKColors.Transparent;
-                    image.SetPixel(col, row, color);
-                }
-            }
-
-            SKSamplingOptions sampling = new(SKFilterMode.Nearest);
-            return image.Resize(new SKSizeI(image.Width * pixelScale, image.Height * pixelScale), sampling);
-        }
-
+        /// <summary>
+        /// Widens the bars and spaces of a barcode with one module per narrow and several per wide element.
+        /// </summary>
         protected static bool[] AdjustWidths(bool[] array, int wide, int narrow)
         {
-            List<bool> result = [];
+            // An element has at least one module
+            bool[] result = new bool[(array.Length + 1) * Math.Max(wide, narrow)];
+            int length = 0;
             bool last = true;
             int count = 0;
+
             foreach (bool current in array)
             {
                 if (current != last)
                 {
-                    result.AddRange(Enumerable.Repeat(last, count == 1 ? narrow : wide));
+                    AddElement();
                     last = current;
                     count = 0;
                 }
@@ -278,8 +238,17 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                 count += 1;
             }
 
-            result.AddRange(Enumerable.Repeat(last, count == 1 ? narrow : wide));
-            return result.ToArray();
+            AddElement();
+            Array.Resize(ref result, length);
+
+            return result;
+
+            void AddElement()
+            {
+                int width = count == 1 ? narrow : wide;
+                result.AsSpan(length, width).Fill(last);
+                length += width;
+            }
         }
     }
 }

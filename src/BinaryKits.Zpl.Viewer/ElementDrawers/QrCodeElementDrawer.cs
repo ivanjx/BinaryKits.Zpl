@@ -72,7 +72,7 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                 };
                 BitMatrix result = writer.encode(content, BarcodeFormat.QR_CODE, 0, 0, encodingOptions.Hints);
 
-                using SKBitmap resizedImage = BitMatrixToSKBitmap(result, qrcode.MagnificationFactor);
+                using BarcodeImage resizedImage = BarcodeImage.FromMatrix(result, qrcode.MagnificationFactor, qrcode.MagnificationFactor);
 
                 this.DrawBarcode(resizedImage, x, y + verticalQuietZone, resizedImage.Width, resizedImage.Height + 2 * verticalQuietZone, qrcode.FieldOrigin != null, qrcode.FieldOrientation);
                 return this.CalculateNextDefaultPosition(x, y, resizedImage.Width, resizedImage.Height + 2 * verticalQuietZone, qrcode.FieldOrigin != null, qrcode.FieldOrientation, currentPosition);

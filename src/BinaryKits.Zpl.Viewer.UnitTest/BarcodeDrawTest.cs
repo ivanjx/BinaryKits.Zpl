@@ -195,6 +195,7 @@ namespace BinaryKits.Zpl.Viewer.UnitTest
         [DataRow("^BY2,3^B2N,60,N,N,Y^FD12345678^FS", BarcodeFormat.ITF, "0123456784", DisplayName = "Interleaved 2 of 5 padded for the check digit")]
         [DataRow("^BY2^B7N,6,2,2^FDHELLO PDF^FS", BarcodeFormat.PDF_417, "HELLO PDF")]
         [DataRow("^BY2^B7N,9,5,4^FDHELLO PDF^FS", BarcodeFormat.PDF_417, "HELLO PDF")]
+        [DataRow("^BY1^B7N,6,3,1^FDA SYMBOL THAT IS HIGHER THAN WIDE AND HAS A SINGLE COLUMN^FS", BarcodeFormat.PDF_417, "A SYMBOL THAT IS HIGHER THAN WIDE AND HAS A SINGLE COLUMN", DisplayName = "PDF417 higher than wide")]
         [DataRow("^BQN,2,4^FDQA,HELLO QR^FS", BarcodeFormat.QR_CODE, "HELLO QR")]
         [DataRow("^CI28^BQN,2,4^FH^FDQA,_41BC _C3_A9^FS", BarcodeFormat.QR_CODE, "ABC é")]
         [DataRow("^CI28^BQN,2,4^FH^FD_E3_81_93_E3_82_93world!^FS", BarcodeFormat.QR_CODE, "こんworld!", DisplayName = "QR code without error correction and input mode")]

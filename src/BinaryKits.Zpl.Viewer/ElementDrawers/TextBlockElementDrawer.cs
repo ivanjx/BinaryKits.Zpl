@@ -361,27 +361,21 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                 return word;
             }
 
-            string[] runes = [.. word.EnumerateRunes().Select(rune => rune.ToString())];
             int start = 0;
 
             while (true)
             {
-                int count = 1;
-                while (start + count < runes.Length &&
-                       measureText(string.Concat(runes.Skip(start).Take(count + 1))) <= maxWidth)
+                int end = Math.Max(
+                    TextWrapping.FindEnd(word, start, maxWidth, measureText),
+                    TextWrapping.GetNextCharacter(word, start));
+
+                if (end == word.Length)
                 {
-                    count++;
+                    return word[start..];
                 }
 
-                string chunk = string.Concat(runes.Skip(start).Take(count));
-                start += count;
-
-                if (start >= runes.Length)
-                {
-                    return chunk;
-                }
-
-                lines.Add(chunk);
+                lines.Add(word[start..end]);
+                start = end;
             }
         }
     }

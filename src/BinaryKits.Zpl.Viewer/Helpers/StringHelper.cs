@@ -1,16 +1,13 @@
 using BinaryKits.Zpl.Label;
 
-using System.Collections.Generic;
+using System;
 using System.Globalization;
 using System.Text;
-using System.Text.RegularExpressions;
 
 namespace BinaryKits.Zpl.Viewer.Helpers
 {
     public static class StringHelper
     {
-        private static readonly Regex hexDigits = new(@"^[0-9A-Fa-f]{2}$", RegexOptions.Compiled);
-
         /// <summary>
         /// ASCII positions replaced by the ^CI 0-12 national character sets.
         /// </summary>
@@ -112,29 +109,34 @@ namespace BinaryKits.Zpl.Viewer.Helpers
         /// <returns>Text with hex escapes replaced with their char equivalents.</returns>
         public static string ReplaceHexEscapes(this string text, char hexIndicator, InternationalFont internationalFont)
         {
-            Encoding charset = GetCharset(internationalFont);
-            List<byte> bytes = [];
-            for (int i = 0; i < text.Length; i++)
+            // Every character set keeps ASCII; other characters may be replaced by it
+            if (!text.Contains(hexIndicator) && Ascii.IsValid(text))
             {
-                char c = text[i];
-                if (c == hexIndicator && i + 2 < text.Length)
-                {
-                    string digits = text.Substring(i + 1, 2);
-                    if (hexDigits.IsMatch(digits))
-                    {
-                        bytes.Add(byte.Parse(digits, NumberStyles.HexNumber));
-                        i += 2;
-                        continue;
-                    }
-                }
-
-                // The two halves of a surrogate pair cannot be encoded on their own
-                int length = char.IsSurrogatePair(text, i) ? 2 : 1;
-                bytes.AddRange(charset.GetBytes(text.Substring(i, length)));
-                i += length - 1;
+                return text;
             }
 
-            return charset.GetString(bytes.ToArray());
+            Encoding charset = GetCharset(internationalFont);
+            byte[] bytes = new byte[charset.GetMaxByteCount(text.Length)];
+            int length = 0;
+            int plainStart = 0;
+
+            for (int i = 0; i + 2 < text.Length; i++)
+            {
+                if (text[i] != hexIndicator || !char.IsAsciiHexDigit(text[i + 1]) || !char.IsAsciiHexDigit(text[i + 2]))
+                {
+                    continue;
+                }
+
+                length += charset.GetBytes(text.AsSpan(plainStart, i - plainStart), bytes.AsSpan(length));
+                bytes[length++] = byte.Parse(text.AsSpan(i + 1, 2), NumberStyles.AllowHexSpecifier);
+
+                i += 2;
+                plainStart = i + 1;
+            }
+
+            length += charset.GetBytes(text.AsSpan(plainStart), bytes.AsSpan(length));
+
+            return charset.GetString(bytes, 0, length);
         }
 
         private static Encoding GetCharset(InternationalFont internationalFont)

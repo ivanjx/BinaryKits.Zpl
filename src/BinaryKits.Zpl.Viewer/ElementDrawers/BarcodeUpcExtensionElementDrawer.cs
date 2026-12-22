@@ -51,7 +51,7 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                 string interpretation = content;
 
                 bool[] data = UpcExtensionSymbology.Encode(content);
-                using SKBitmap resizedImage = BoolArrayToSKBitmap(data, barcode.Height, barcode.ModuleWidth);
+                using BarcodeImage resizedImage = BarcodeImage.FromModules(data, barcode.Height, barcode.ModuleWidth);
                 this.DrawBarcode(resizedImage, x, y, resizedImage.Width, resizedImage.Height, barcode.FieldOrigin != null, barcode.FieldOrientation);
 
                 if (barcode.PrintInterpretationLine)

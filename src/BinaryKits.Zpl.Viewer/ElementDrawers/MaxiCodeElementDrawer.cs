@@ -43,7 +43,7 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
 
                 bool[] data = MaxiCodeSymbology.Encode(content, maxiCode.Mode);
 
-                using SKBitmap image = DrawMaxiCode(data, printDensityDpmm);
+                using BarcodeImage image = DrawMaxiCode(data, printDensityDpmm);
                 this.DrawBarcode(image, x, y, image.Width, image.Height, maxiCode.FieldOrigin != null, maxiCode.FieldOrientation);
                 return this.CalculateNextDefaultPosition(x, y, image.Width, image.Height, maxiCode.FieldOrigin != null, maxiCode.FieldOrientation, currentPosition);
             }
@@ -51,7 +51,7 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
             return currentPosition;
         }
 
-        private static SKBitmap DrawMaxiCode(bool[] data, int dpmm)
+        private static BarcodeImage DrawMaxiCode(bool[] data, int dpmm)
         {
             // ISO/IEC 16023:2000 pp. 16, 38-40
             // fundamental dimensions
@@ -196,7 +196,7 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
             using SKPath path = pathBuilder.Detach();
             skCanvas.DrawPath(path, skPaint);
 
-            return image.Copy();
+            return new BarcodeImage(image);
         }
     }
 }

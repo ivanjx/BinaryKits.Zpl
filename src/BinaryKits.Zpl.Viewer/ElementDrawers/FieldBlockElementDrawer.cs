@@ -192,7 +192,11 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                         float lineY = y + visibleLineIndex * lineHeight;
                         float x = positionX + hangingIndent;
 
-                        skFont.MeasureShapedText(textLine, out SKRect textBounds);
+                        bool justify = fieldBlock.TextJustification == TextJustification.Justified && wrappedLine.ShouldJustify;
+                        ShapedText shapedLine = justify ? null : skFont.ShapeText(textLine);
+                        SKRect textBounds = fieldBlock.TextJustification is TextJustification.Center or TextJustification.Right ?
+                            shapedLine.MeasureBounds() :
+                            SKRect.Empty;
                         float diff = fieldBlock.Width - textBounds.Width;
 
                         // A line wider than the block starts at the block's x for every justification (Labelary)
@@ -223,8 +227,7 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                             skPaint.BlendMode = SKBlendMode.Xor;
                         }
 
-                        if (fieldBlock.TextJustification == TextJustification.Justified &&
-                            wrappedLine.ShouldJustify)
+                        if (justify)
                         {
                             float currentLineIndent = x - positionX;
                             float availableWidth = Math.Max(fieldBlock.Width - currentLineIndent, 1);
@@ -232,7 +235,7 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                         }
                         else
                         {
-                            this.skCanvas.DrawShapedTextSafe(textLine, x, lineY, SKTextAlign.Left, skFont, skPaint);
+                            shapedLine.Draw(this.skCanvas, x, lineY, SKTextAlign.Left, skPaint);
                         }
 
                         lineIndex++;
@@ -581,11 +584,13 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                 return;
             }
 
+            ShapedText[] shapedWords = new ShapedText[words.Length];
             float wordsWidth = 0;
 
-            foreach (string word in words)
+            for (int i = 0; i < words.Length; i++)
             {
-                wordsWidth += font.MeasureShapedText(word);
+                shapedWords[i] = font.ShapeText(words[i]);
+                wordsWidth += shapedWords[i].Width;
             }
 
             int gapCount = words.Length - 1;
@@ -601,13 +606,8 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
 
             for (int i = 0; i < words.Length; i++)
             {
-                string word = words[i];
-
-                if (word.Length > 0)
-                {
-                    this.skCanvas.DrawShapedTextSafe(word, currentX, y, SKTextAlign.Left, font, paint);
-                    currentX += font.MeasureShapedText(word);
-                }
+                shapedWords[i].Draw(this.skCanvas, currentX, y, SKTextAlign.Left, paint);
+                currentX += shapedWords[i].Width;
 
                 if (i < gapCount)
                 {
@@ -826,69 +826,40 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
             float maxWidth,
             Func<string, float> measureText)
         {
-            List<Rune> runes = [.. word.EnumerateRunes()];
             List<string> chunks = [];
             int start = 0;
 
-            while (start < runes.Count)
+            while (true)
             {
-                string remaining = CreateString(runes, start, runes.Count - start);
+                int end = TextWrapping.FindEnd(word, start, maxWidth, measureText);
 
-                if (measureText(remaining) <= maxWidth)
+                if (end == word.Length)
                 {
-                    chunks.Add(remaining);
-                    break;
+                    chunks.Add(word[start..]);
+                    return chunks;
                 }
 
-                int runeCount = FindLongestPrefixThatFits(
-                    runes,
-                    start,
-                    maxWidth,
-                    measureText,
-                    appendHyphen: true);
-
-                if (runeCount <= 0)
+                // Make room for the hyphen; it is added anyway if it does not fit after a single character
+                int hyphenEnd = end;
+                while (hyphenEnd > start && measureText(word[start..hyphenEnd] + "-") > maxWidth)
                 {
-                    runeCount = Math.Max(
-                        1,
-                        FindLongestPrefixThatFits(
-                            runes,
-                            start,
-                            maxWidth,
-                            measureText,
-                            appendHyphen: false));
+                    hyphenEnd = TextWrapping.GetPreviousCharacter(word, hyphenEnd);
                 }
 
-                bool hasMoreText = start + runeCount < runes.Count;
-                chunks.Add(CreateString(runes, start, runeCount) + (hasMoreText ? "-" : ""));
-                start += runeCount;
+                if (hyphenEnd == start)
+                {
+                    hyphenEnd = Math.Max(end, TextWrapping.GetNextCharacter(word, start));
+                }
+
+                if (hyphenEnd == word.Length)
+                {
+                    chunks.Add(word[start..]);
+                    return chunks;
+                }
+
+                chunks.Add(word[start..hyphenEnd] + "-");
+                start = hyphenEnd;
             }
-
-            return chunks;
-        }
-
-        private static int FindLongestPrefixThatFits(
-            IReadOnlyList<Rune> runes,
-            int start,
-            float maxWidth,
-            Func<string, float> measureText,
-            bool appendHyphen)
-        {
-            int best = 0;
-
-            for (int count = 1; start + count <= runes.Count; count++)
-            {
-                string text = CreateString(runes, start, count) + (appendHyphen ? "-" : "");
-
-                if (measureText(text) > maxWidth)
-                {
-                    break;
-                }
-
-                best = count;
-            }
-
-            return best;
         }
 
         private static void AddLongWordChunks(
@@ -913,18 +884,6 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                 line.Append(chunk + " ");
                 width = measureText(chunk) + spaceWidth;
             }
-        }
-
-        private static string CreateString(IReadOnlyList<Rune> runes, int start, int count)
-        {
-            StringBuilder builder = new();
-
-            for (int i = start; i < start + count; i++)
-            {
-                builder.Append(runes[i]);
-            }
-
-            return builder.ToString();
         }
 
         private static int MeasureRenderedBitmapTextWidth(string text, ZplBitmapFontMetrics metrics)

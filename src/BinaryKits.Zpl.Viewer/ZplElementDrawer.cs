@@ -3,13 +3,13 @@ using BinaryKits.Zpl.Label.Elements;
 using BinaryKits.Zpl.Viewer.ElementDrawers;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using BinaryKits.Zpl.Viewer.Helpers;
 
 using SkiaSharp;
 
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.InteropServices;
 
 namespace BinaryKits.Zpl.Viewer
 {
@@ -51,10 +51,6 @@ namespace BinaryKits.Zpl.Viewer
             new BarcodeLogmarsElementDrawer()
         ];
 
-        private static readonly int pdfDpi = 72;
-        private static readonly float zplDpi = 203.2f;
-        private static readonly float pdfScaleFactor = pdfDpi / zplDpi;
-
         /// <summary>
         /// Inverts the color and keeps the alpha
         /// </summary>
@@ -75,7 +71,7 @@ namespace BinaryKits.Zpl.Viewer
         }
 
         /// <summary>
-        /// Draw the label on multiple canvases
+        /// Draw the label and encode it in the format of the drawer options
         /// </summary>
         /// <param name="elements">Zpl elements</param>
         /// <param name="labelWidth">Label width in millimeter</param>
@@ -90,105 +86,24 @@ namespace BinaryKits.Zpl.Viewer
             int printDensityDpmm = 8,
             ILogger logger = null)
         {
-            logger ??= NullLogger.Instance;
-            List<byte[]> result = [];
-            List<SKImage> imageHistory = [];
-            int labelImageWidth = Convert.ToInt32(labelWidth * printDensityDpmm);
-            int labelImageHeight = Convert.ToInt32(labelHeight * printDensityDpmm);
-
-            SKImageInfo info = new(labelImageWidth, labelImageHeight);
+            SKImageInfo info = CreateLabelInfo(labelWidth, labelHeight, printDensityDpmm);
             using SKSurface surface = SKSurface.Create(info);
 
-            //use SKNWayCanvas to be able to draw on multiple canvases
-            using SKNWayCanvas skCanvas = new(labelImageWidth, labelImageHeight);
+            this.DrawElements(surface.Canvas, info, elements, printDensityDpmm, logger);
 
-            //add Bitmap canvas
-            skCanvas.AddCanvas(surface.Canvas);
-
-            //make sure to have a transparent canvas for SKBlendMode.Xor to work properly
-            skCanvas.Clear(SKColors.Transparent);
-            InternationalFont internationalFont = InternationalFont.ZCP850;
-            SKPoint currentDefaultPosition = SKPoint.Empty;
-
-            foreach (ZplElementBase element in elements)
+            if (!this.drawerOptions.OpaqueBackground)
             {
-                if (element is ZplChangeInternationalFont changeFont)
-                {
-                    internationalFont = changeFont.InternationalFont;
-                    continue;
-                }
-
-                IElementDrawer drawer = this.elementDrawers.SingleOrDefault(o => o.CanDraw(element));
-                if (drawer == null)
-                {
-                    continue;
-                }
-
-                try
-                {
-                    //The inverse drawing is moved to the element drawer, so only collect imageHistory for the PDF
-                    if (drawer.IsReverseDraw(element))
-                    {
-                        //basically only ZplGraphicBox/Circle depending on requirements
-                        using SKBitmap skBitmapInvert = new(labelImageWidth, labelImageHeight);
-                        using SKCanvas skCanvasInvert = new(skBitmapInvert);
-                        skCanvasInvert.Clear(SKColors.Transparent);
-
-                        drawer.Prepare(printerStorage, skCanvasInvert);
-                        currentDefaultPosition = drawer.Draw(element, drawerOptions, currentDefaultPosition, internationalFont, printDensityDpmm);
-
-                        //use color inversion on an reverse draw white element
-                        if (drawer.IsWhiteDraw(element))
-                        {
-                            InvertDrawWhite(skCanvas, skBitmapInvert);
-                        }
-                        else
-                        {
-                            InvertDraw(skCanvas, skBitmapInvert);
-                        }
-
-                        continue;
-                    }
-
-                    drawer.Prepare(printerStorage, skCanvas);
-                    currentDefaultPosition = drawer.Draw(element, drawerOptions, currentDefaultPosition, internationalFont, printDensityDpmm);
-
-                    continue;
-                }
-                catch (Exception ex)
-                {
-                    if (element is ZplBarcode barcodeElement)
-                        logger.LogError(ex, $"Error on zpl element \"{barcodeElement.Content}\": {ex.Message}");
-                    else if (element is ZplDataMatrix dataMatrixElement)
-                        logger.LogError(ex, $"Error on zpl element \"{dataMatrixElement.Content}\": {ex.Message}");
-                    else
-                    {
-                        logger.LogError(ex, "Error on zpl element");
-                    }
-                }
+                return this.EncodeSurface(surface);
             }
 
-            //check if we need to apply an opaque background color
-            if (drawerOptions.OpaqueBackground == true)
-            {
-                using SKSurface surfaceWhiteBg = SKSurface.Create(info);
-                surfaceWhiteBg.Canvas.Clear(drawerOptions.BackgroundColor);
+            // The background comes last because SKBlendMode.Xor of reversed elements needs a transparent canvas
+            using SKSurface opaqueSurface = SKSurface.Create(info);
+            opaqueSurface.Canvas.Clear(this.drawerOptions.BackgroundColor);
 
-                using SKImage surfaceImage = surface.Snapshot();
-                surfaceWhiteBg.Canvas.DrawImage(surfaceImage, 0f, 0f, SKSamplingOptions.Default);
+            using SKImage labelImage = surface.Snapshot();
+            opaqueSurface.Canvas.DrawImage(labelImage, 0f, 0f, SKSamplingOptions.Default);
 
-                return this.EncodeSurface(surfaceWhiteBg);
-            }
-
-            return this.EncodeSurface(surface);
-        }
-
-        private byte[] EncodeSurface(SKSurface surface)
-        {
-            using SKImage image = surface.Snapshot();
-            using SKData imageData = image.Encode(drawerOptions.RenderFormat, drawerOptions.RenderQuality);
-
-            return imageData.ToArray();
+            return this.EncodeSurface(opaqueSurface);
         }
 
         /// <summary>
@@ -208,17 +123,36 @@ namespace BinaryKits.Zpl.Viewer
             int printDensityDpmm = 8,
             ILogger logger = null)
         {
-            logger ??= NullLogger.Instance;
-            List<byte[]> result = [];
-            List<SKImage> imageHistory = [];
-            int labelImageWidth = Convert.ToInt32(labelWidth * printDensityDpmm);
-            int labelImageHeight = Convert.ToInt32(labelHeight * printDensityDpmm);
+            SKImageInfo info = CreateLabelInfo(labelWidth, labelHeight, printDensityDpmm);
 
-            SKCanvas skCanvas = surface.Canvas;
             //This has an issue with AvaloniaUI making the window transparent.
+            this.DrawElements(surface.Canvas, info, elements, printDensityDpmm, logger);
+        }
+
+        private static SKImageInfo CreateLabelInfo(double labelWidth, double labelHeight, int printDensityDpmm)
+        {
+            return new SKImageInfo(
+                Convert.ToInt32(labelWidth * printDensityDpmm),
+                Convert.ToInt32(labelHeight * printDensityDpmm));
+        }
+
+        /// <summary>
+        /// Clears the canvas and draws the elements
+        /// </summary>
+        private void DrawElements(
+            SKCanvas skCanvas,
+            SKImageInfo info,
+            IEnumerable<ZplElementBase> elements,
+            int printDensityDpmm,
+            ILogger logger)
+        {
+            logger ??= NullLogger.Instance;
+
+            //make sure to have a transparent canvas for SKBlendMode.Xor to work properly
             skCanvas.Clear(SKColors.Transparent);
             InternationalFont internationalFont = InternationalFont.ZCP850;
             SKPoint currentDefaultPosition = SKPoint.Empty;
+            using ReverseCanvas reverseCanvas = new(info);
 
             foreach (ZplElementBase element in elements)
             {
@@ -238,31 +172,17 @@ namespace BinaryKits.Zpl.Viewer
                 {
                     if (drawer.IsReverseDraw(element))
                     {
-                        //basically only ZplGraphicBox/Circle depending on requirements
-                        using SKBitmap skBitmapInvert = new(labelImageWidth, labelImageHeight);
-                        using SKCanvas skCanvasInvert = new(skBitmapInvert);
-                        skCanvasInvert.Clear(SKColors.Transparent);
-
-                        drawer.Prepare(printerStorage, skCanvasInvert);
-                        currentDefaultPosition = drawer.Draw(element, drawerOptions, currentDefaultPosition, internationalFont, printDensityDpmm);
+                        drawer.Prepare(this.printerStorage, reverseCanvas.Begin());
+                        currentDefaultPosition = drawer.Draw(element, this.drawerOptions, currentDefaultPosition, internationalFont, printDensityDpmm);
 
                         //use color inversion on an reverse draw white element
-                        if (drawer.IsWhiteDraw(element))
-                        {
-                            InvertDrawWhite(skCanvas, skBitmapInvert);
-                        }
-                        else
-                        {
-                            InvertDraw(skCanvas, skBitmapInvert);
-                        }
+                        reverseCanvas.DrawTo(skCanvas, drawer.IsWhiteDraw(element) ? invertColorFilter : null);
 
                         continue;
                     }
 
-                    drawer.Prepare(printerStorage, skCanvas);
-                    currentDefaultPosition = drawer.Draw(element, drawerOptions, currentDefaultPosition, internationalFont, printDensityDpmm);
-
-                    continue;
+                    drawer.Prepare(this.printerStorage, skCanvas);
+                    currentDefaultPosition = drawer.Draw(element, this.drawerOptions, currentDefaultPosition, internationalFont, printDensityDpmm);
                 }
                 catch (Exception ex)
                 {
@@ -278,68 +198,132 @@ namespace BinaryKits.Zpl.Viewer
             }
         }
 
-        /**
-         * PDF transparency and SKBlendMode are not very good friends, SKBlendMode.Xor behaves as SKBlendMode.SrcOver.
-         *
-         * This function extracts all the pixels that are removed in the draw process
-         * Then that is used to make a white image as overlay in the PDF to get the same effect as SKBlendMode.Xor
-         */
-        private static void FixPdfInvertDraw(SKImageInfo info, List<SKImage> imageHistory, SKSurface surface, SKCanvas skCanvas)
+        private byte[] EncodeSurface(SKSurface surface)
         {
-            //fix inverted colors
-            using SKSurface surfacePdfInvertColorFix = SKSurface.Create(info);
-            using SKCanvas skImageCanvasPdfInvertColorFix = surfacePdfInvertColorFix.Canvas;
-            skImageCanvasPdfInvertColorFix.Clear(SKColors.Transparent);
+            using SKData imageData = this.Encode(surface);
 
-            //make an image of everything that was once colored
-            foreach (SKImage imageHistoryState in imageHistory)
+            return imageData.ToArray();
+        }
+
+        private SKData Encode(SKSurface surface)
+        {
+            SKEncodedImageFormat format = this.drawerOptions.RenderFormat;
+
+            if (format == SKEncodedImageFormat.Png && this.drawerOptions.PngEncoderOptions.HasValue)
             {
-                SKPaint pdfPaint = new()
+                using SKPixmap pixmap = surface.PeekPixels();
+                return pixmap.Encode(this.drawerOptions.PngEncoderOptions.Value);
+            }
+
+            if (format == SKEncodedImageFormat.Webp && this.drawerOptions.WebpEncoderOptions.HasValue)
+            {
+                using SKPixmap pixmap = surface.PeekPixels();
+                return pixmap.Encode(this.drawerOptions.WebpEncoderOptions.Value);
+            }
+
+            using SKImage image = surface.Snapshot();
+            return image.Encode(format, this.drawerOptions.RenderQuality);
+        }
+
+        /// <summary>
+        /// Label-sized canvas shared by the reversed elements of a label. It is created for the first one.
+        /// </summary>
+        private sealed class ReverseCanvas : IDisposable
+        {
+            private readonly SKImageInfo info;
+            private SKBitmap bitmap;
+            private SKCanvas canvas;
+            private bool isClear;
+
+            public ReverseCanvas(SKImageInfo info)
+            {
+                this.info = info;
+            }
+
+            /// <summary>
+            /// Transparent canvas for the next element
+            /// </summary>
+            public SKCanvas Begin()
+            {
+                if (this.bitmap == null)
                 {
-                    BlendMode = SKBlendMode.SrcOver
-                };
-                skImageCanvasPdfInvertColorFix.DrawImage(imageHistoryState, 0f, 0f, SKSamplingOptions.Default, pdfPaint);
+                    this.bitmap = new SKBitmap(this.info);
+                    this.canvas = new SKCanvas(this.bitmap);
+                }
+
+                // The previous element failed before it was drawn on the label
+                if (!this.isClear)
+                {
+                    this.bitmap.Erase(SKColors.Transparent);
+                }
+
+                this.isClear = false;
+
+                return this.canvas;
             }
 
-            //subtract the parts that are transparent in the final image
-            SKImage finalSurfaceImage = surface.Snapshot();
-            SKPaint pdfFinalPaint = new()
+            /// <summary>
+            /// Combines the element with the label using <see cref="SKBlendMode.Xor"/> and clears it here. Transparent
+            /// pixels do not change the label, so only the bounds of the drawn pixels are copied.
+            /// </summary>
+            public void DrawTo(SKCanvas target, SKColorFilter colorFilter)
             {
-                BlendMode = SKBlendMode.DstOut
-            };
-            skImageCanvasPdfInvertColorFix.DrawImage(finalSurfaceImage, 0f, 0f, SKSamplingOptions.Default, pdfFinalPaint);
+                SKRectI bounds = this.GetDrawnBounds();
 
-            //now invert the colors of the pixels that should be white place it on the canvas
-            SKImage pdfTransparentPartsImage = surfacePdfInvertColorFix.Snapshot();
-            SKBitmap pdfTransparentPartsBitmap = SKBitmap.FromImage(pdfTransparentPartsImage);
-            SKPaint pdfFinalPaintInverted = new();
-            float[] inverter = [
-                -1f,  0f,  0f, 0f, 1f,
-                0f, -1f,  0f, 0f, 1f,
-                0f,  0f, -1f, 0f, 1f,
-                0f,  0f,  0f, 1f, 0f
-            ];
-            pdfFinalPaintInverted.ColorFilter = SKColorFilter.CreateColorMatrix(inverter);
-            pdfFinalPaintInverted.BlendMode = SKBlendMode.SrcOver;
-            skCanvas.DrawBitmap(pdfTransparentPartsBitmap, 0, 0, SKSamplingOptions.Default, pdfFinalPaintInverted);
-        }
+                if (!bounds.IsEmpty)
+                {
+                    using SKPixmap pixmap = this.bitmap.PeekPixels();
+                    using SKPixmap drawnPixmap = pixmap.ExtractSubset(bounds);
+                    using SKImage image = SKImage.FromPixelCopy(drawnPixmap);
+                    using SKPaint paint = new()
+                    {
+                        BlendMode = SKBlendMode.Xor,
+                        ColorFilter = colorFilter
+                    };
 
-        private static void InvertDraw(SKCanvas baseCanvas, SKBitmap bmToInvert)
-        {
-            using (SKPaint paint = new())
-            {
-                paint.BlendMode = SKBlendMode.Xor;
-                baseCanvas.DrawBitmap(bmToInvert, 0, 0, SKSamplingOptions.Default, paint);
+                    target.DrawImage(image, bounds.Left, bounds.Top, SKSamplingOptions.Default, paint);
+                    drawnPixmap.Erase(SKColors.Transparent);
+                }
+
+                this.isClear = true;
             }
-        }
 
-        private static void InvertDrawWhite(SKCanvas baseCanvas, SKBitmap bmToInvert)
-        {
-            using (SKPaint paint = new())
+            public void Dispose()
             {
-                paint.ColorFilter = invertColorFilter;
-                paint.BlendMode = SKBlendMode.Xor;
-                baseCanvas.DrawBitmap(bmToInvert, 0, 0, SKSamplingOptions.Default, paint);
+                this.canvas?.Dispose();
+                this.bitmap?.Dispose();
+            }
+
+            private SKRectI GetDrawnBounds()
+            {
+                ReadOnlySpan<uint> pixels = MemoryMarshal.Cast<byte, uint>(this.bitmap.GetPixelSpan());
+                int first = pixels.IndexOfAnyExcept(0u);
+
+                if (first < 0)
+                {
+                    return SKRectI.Empty;
+                }
+
+                int width = this.bitmap.Width;
+                int top = first / width;
+                int bottom = pixels.LastIndexOfAnyExcept(0u) / width + 1;
+                int left = width;
+                int right = 0;
+
+                for (int y = top; y < bottom; y++)
+                {
+                    ReadOnlySpan<uint> row = pixels.Slice(y * width, width);
+
+                    int rowLeft = row[..left].IndexOfAnyExcept(0u);
+                    if (rowLeft >= 0)
+                    {
+                        left = rowLeft;
+                    }
+
+                    right += row[right..].LastIndexOfAnyExcept(0u) + 1;
+                }
+
+                return new SKRectI(left, top, right, bottom);
             }
         }
     }

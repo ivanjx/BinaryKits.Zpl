@@ -5,6 +5,7 @@ using SkiaSharp;
 
 using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using System.Text;
 
 namespace BinaryKits.Zpl.Viewer.DownloadedFonts
@@ -127,15 +128,23 @@ namespace BinaryKits.Zpl.Viewer.DownloadedFonts
                 return 0;
             }
 
+            DeviceGrid grid = new(canvas);
             float baselineY = top + this.Baseline;
             float pen = 0;
 
             foreach (Rune rune in text.EnumerateRunes())
             {
                 SizedFont font = this.FindGlyph(rune.Value, out float advance);
-                font?.DrawGlyph(canvas, rune.Value, x + pen, baselineY, paint);
+                font?.DrawGlyph(canvas, grid, rune.Value, x + pen, baselineY, paint);
 
                 pen += advance + characterGap;
+            }
+
+            this.baseFont.Flush(canvas, paint);
+
+            foreach (SizedFont linkedFont in this.linkedFonts)
+            {
+                linkedFont.Flush(canvas, paint);
             }
 
             return pen;
@@ -195,30 +204,43 @@ namespace BinaryKits.Zpl.Viewer.DownloadedFonts
         }
 
         /// <summary>
-        /// Snaps a glyph origin to whole device dots (half up), like Skia places font 0 glyphs, so rotated fields and
+        /// Snaps glyph origins to whole device dots (half up), like Skia places font 0 glyphs, so rotated fields and
         /// fractional pens ink the same dots as unrotated ones.
         /// </summary>
-        private static SKPoint SnapToDevice(SKCanvas canvas, float x, float y)
+        private readonly struct DeviceGrid
         {
-            SKMatrix matrix = canvas.TotalMatrix;
+            private readonly SKMatrix matrix;
+            private readonly SKMatrix inverse;
+            private readonly bool isIdentity;
+            private readonly bool isInvertible;
 
-            if (matrix.IsIdentity)
+            public DeviceGrid(SKCanvas canvas)
             {
-                return new SKPoint(Round(x), Round(y));
+                this.matrix = canvas.TotalMatrix;
+                this.isIdentity = this.matrix.IsIdentity;
+                this.isInvertible = this.matrix.TryInvert(out this.inverse);
             }
 
-            if (!matrix.TryInvert(out SKMatrix inverse))
+            public SKPoint Snap(float x, float y)
             {
-                return new SKPoint(x, y);
+                if (this.isIdentity)
+                {
+                    return new SKPoint(Round(x), Round(y));
+                }
+
+                if (!this.isInvertible)
+                {
+                    return new SKPoint(x, y);
+                }
+
+                SKPoint device = this.matrix.MapPoint(x, y);
+                return this.inverse.MapPoint(Round(device.X), Round(device.Y));
             }
 
-            SKPoint device = matrix.MapPoint(x, y);
-            return inverse.MapPoint(Round(device.X), Round(device.Y));
-        }
-
-        private static float Round(float value)
-        {
-            return MathF.Floor(value + 0.5f);
+            private static float Round(float value)
+            {
+                return MathF.Floor(value + 0.5f);
+            }
         }
 
         /// <summary>
@@ -251,9 +273,16 @@ namespace BinaryKits.Zpl.Viewer.DownloadedFonts
 
             /// <summary>
             /// Draws the glyph for <paramref name="codePoint"/> with the pen at <paramref name="penX"/> on the
-            /// baseline <paramref name="baselineY"/>.
+            /// baseline <paramref name="baselineY"/>, at the latest with the next <see cref="Flush"/>.
             /// </summary>
-            public abstract void DrawGlyph(SKCanvas canvas, int codePoint, float penX, float baselineY, SKPaint paint);
+            public abstract void DrawGlyph(SKCanvas canvas, DeviceGrid grid, int codePoint, float penX, float baselineY, SKPaint paint);
+
+            /// <summary>
+            /// Draws the collected glyphs.
+            /// </summary>
+            public virtual void Flush(SKCanvas canvas, SKPaint paint)
+            {
+            }
 
             public virtual void Dispose()
             {
@@ -308,7 +337,7 @@ namespace BinaryKits.Zpl.Viewer.DownloadedFonts
                 return false;
             }
 
-            public override void DrawGlyph(SKCanvas canvas, int codePoint, float penX, float baselineY, SKPaint paint)
+            public override void DrawGlyph(SKCanvas canvas, DeviceGrid grid, int codePoint, float penX, float baselineY, SKPaint paint)
             {
                 if (!this.font.TryGetGlyph(codePoint, out ZplDownloadedBitmapGlyph glyph))
                 {
@@ -320,7 +349,7 @@ namespace BinaryKits.Zpl.Viewer.DownloadedFonts
                 float inkLeft = penX + glyph.XOffset * this.magnificationX;
                 float inkTop = top + Math.Max(0, this.font.Baseline - glyph.YOffset) * this.magnificationY;
 
-                SKPoint origin = SnapToDevice(canvas, inkLeft, inkTop);
+                SKPoint origin = grid.Snap(inkLeft, inkTop);
 
                 for (int row = 0; row < glyph.Height; row++)
                 {
@@ -364,6 +393,8 @@ namespace BinaryKits.Zpl.Viewer.DownloadedFonts
 
             private readonly SKFont font;
             private readonly Dictionary<int, (ushort Glyph, float Advance)> glyphs = [];
+            private readonly List<ushort> runGlyphs = [];
+            private readonly List<SKPoint> runPositions = [];
 
             public SizedOutlineFont(ZplDownloadedOutlineFont font, int fontHeight, int fontWidth, int printDensityDpmm)
             {
@@ -402,7 +433,7 @@ namespace BinaryKits.Zpl.Viewer.DownloadedFonts
                 return glyph != 0;
             }
 
-            public override void DrawGlyph(SKCanvas canvas, int codePoint, float penX, float baselineY, SKPaint paint)
+            public override void DrawGlyph(SKCanvas canvas, DeviceGrid grid, int codePoint, float penX, float baselineY, SKPaint paint)
             {
                 (ushort glyph, _) = this.GetGlyph(codePoint);
                 if (glyph == 0)
@@ -410,14 +441,27 @@ namespace BinaryKits.Zpl.Viewer.DownloadedFonts
                     return;
                 }
 
-                SKPoint origin = SnapToDevice(canvas, penX, baselineY);
+                this.runGlyphs.Add(glyph);
+                this.runPositions.Add(grid.Snap(penX, baselineY));
+            }
+
+            public override void Flush(SKCanvas canvas, SKPaint paint)
+            {
+                if (this.runGlyphs.Count == 0)
+                {
+                    return;
+                }
 
                 using SKTextBlobBuilder builder = new();
-                SKRunBuffer run = builder.AllocateRun(this.font, 1, 0, 0);
-                run.SetGlyphs([glyph]);
+                SKPositionedRunBuffer run = builder.AllocatePositionedRun(this.font, this.runGlyphs.Count);
+                run.SetGlyphs(CollectionsMarshal.AsSpan(this.runGlyphs));
+                run.SetPositions(CollectionsMarshal.AsSpan(this.runPositions));
 
                 using SKTextBlob textBlob = builder.Build();
-                canvas.DrawText(textBlob, origin.X, origin.Y, paint);
+                canvas.DrawText(textBlob, 0, 0, paint);
+
+                this.runGlyphs.Clear();
+                this.runPositions.Clear();
             }
 
             public override void Dispose()

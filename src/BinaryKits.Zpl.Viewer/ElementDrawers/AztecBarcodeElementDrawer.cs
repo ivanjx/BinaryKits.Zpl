@@ -64,7 +64,7 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
 
                 BitMatrix result = writer.encode(content, ZXing.BarcodeFormat.AZTEC, 0, 0, encodingOptions.Hints);
 
-                using SKBitmap resizedImage = BitMatrixToSKBitmap(result, aztecBarcode.MagnificationFactor);
+                using BarcodeImage resizedImage = BarcodeImage.FromMatrix(result, aztecBarcode.MagnificationFactor, aztecBarcode.MagnificationFactor);
                 this.DrawBarcode(resizedImage, x, y, resizedImage.Width, resizedImage.Height, aztecBarcode.FieldOrigin != null, aztecBarcode.FieldOrientation);
                 return this.CalculateNextDefaultPosition(x, y, resizedImage.Width, resizedImage.Height, aztecBarcode.FieldOrigin != null, aztecBarcode.FieldOrientation, currentPosition);
             }

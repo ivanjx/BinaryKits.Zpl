@@ -16,6 +16,11 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
     /// </summary>
     public class Pdf417ElementDrawer : BarcodeDrawerBase
     {
+        /// <summary>
+        /// Matrix rows per symbol row with <see cref="PDF417AspectRatio.A3"/>
+        /// </summary>
+        private const int matrixRowsPerRow = 3;
+
         ///<inheritdoc/>
         public override bool CanDraw(ZplElementBase element)
         {
@@ -100,80 +105,21 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
 
                 BitMatrix default_bitmatrix = writer.encode(content, BarcodeFormat.PDF_417, 0, 0, hints);
 
-                //PDF417_ASPECT_RATIO set to 3, we need to multiply that with pdf417.ModuleWidth (defined by ^BY)
-                int bar_height = pdf417.ModuleWidth * 3;
-                BitMatrix upscaled = ProportionalUpscale(default_bitmatrix, pdf417.ModuleWidth);
-                BitMatrix result = VerticalScale(upscaled, pdf417.Height, bar_height);
+                // The writer turns symbols that are higher than wide, unless the requested size is higher too: then the
+                // solid bar of the start pattern is the last row
+                if (default_bitmatrix.getRow(default_bitmatrix.Height - 1, null).isRange(0, default_bitmatrix.Width, true))
+                {
+                    default_bitmatrix = writer.encode(content, BarcodeFormat.PDF_417, 0, 1, hints);
+                }
 
-                using SKBitmap resizedImage = BitMatrixToSKBitmap(result, 1);
+                // needed to match zebra and labelary: the height of a row is set in dots, a bar is ^BY dots wide
+                using BarcodeImage resizedImage = BarcodeImage.FromMatrix(default_bitmatrix, pdf417.ModuleWidth, pdf417.Height, rowStep: matrixRowsPerRow);
                 this.DrawBarcode(resizedImage, x, y, resizedImage.Width, resizedImage.Height, pdf417.FieldOrigin != null, pdf417.FieldOrientation);
 
                 return this.CalculateNextDefaultPosition(x, y, resizedImage.Width, resizedImage.Height, pdf417.FieldOrigin != null, pdf417.FieldOrientation, currentPosition);
             }
 
             return currentPosition;
-        }
-
-        // bitmatrix scaling instead of bitmap
-        private static BitMatrix ProportionalUpscale(BitMatrix old, int scale)
-        {
-            if (scale == 0 || scale == 1)
-            {
-                return old;
-            }
-
-            BitMatrix upscaled = new(old.Width * scale, old.Height * scale);
-            for (int i = 0; i < old.Height; i++)
-            {
-                BitArray old_row = old.getRow(i, null);
-                for (int j = 0; j < old.Width; j++)
-                {
-                    bool is_set = old_row[j];
-                    if (!is_set)
-                    {
-                        continue;
-                    }
-
-                    upscaled.setRegion(j * scale, i * scale, scale, scale);
-                }
-            }
-
-            return upscaled;
-        }
-
-        // needed to match zebra and labelary
-        // zebra assumptions:
-        //  - we can only set the height in zpl in points, not the width
-        //  - each bar is ^BY "points" thick
-        //  - because we have PDF417_ASPECT_RATIO set to 3, the height of a single bar is now 3 * ^BY
-        private static BitMatrix VerticalScale(BitMatrix old_matrix, int new_bar_height, int old_bar_height)
-        {
-            int width = old_matrix.Width;
-            int rows = old_matrix.Height / old_bar_height; // logical rows;
-
-            if (new_bar_height == old_bar_height || new_bar_height == 0)
-            {
-                return old_matrix;
-            }
-
-            BitMatrix scaled = new(old_matrix.Width, rows * new_bar_height);
-
-            for (int i = 0; i < rows; i++)
-            {
-                BitArray old_row = old_matrix.getRow(i * old_bar_height, null);
-                for (int j = 0; j < width; j++)
-                {
-                    bool is_set = old_row[j];
-                    if (!is_set)
-                    {
-                        continue;
-                    }
-
-                    scaled.setRegion(j, i * new_bar_height, 1, new_bar_height);
-                }
-            }
-
-            return scaled;
         }
 
         private static PDF417ErrorCorrectionLevel ConvertErrorCorrection(int correction)

@@ -40,7 +40,7 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
 
                 Code93Writer writer = new();
                 bool[] result = writer.encode(content);
-                using SKBitmap resizedImage = BoolArrayToSKBitmap(result, barcode.Height, barcode.ModuleWidth);
+                using BarcodeImage resizedImage = BarcodeImage.FromModules(result, barcode.Height, barcode.ModuleWidth);
                 this.DrawBarcode(resizedImage, x, y, resizedImage.Width, resizedImage.Height, barcode.FieldOrigin != null, barcode.FieldOrientation);
 
                 if (barcode.PrintInterpretationLine)

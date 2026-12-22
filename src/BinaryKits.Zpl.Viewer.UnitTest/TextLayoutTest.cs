@@ -51,6 +51,9 @@ namespace BinaryKits.Zpl.Viewer.UnitTest
         [DataRow(Bitmap, BitmapHeight, 30, "ABCDEFGHIJ", "ABCD-", "EFGH-", "IJ")]
         [DataRow(Bitmap, BitmapHeight, 30, "X ABCDEFG Y", "X", "ABCD-", "EFG Y")]
         [DataRow(Bitmap, BitmapHeight, 6, "ABC", "A-", "B-", "C", DisplayName = "one character per line")]
+        [DataRow(Bitmap, BitmapHeight, 30, "\U0001F600ABC\U0001F600D\U0001F601E", "\U0001F600ABC-", "\U0001F600D\U0001F601E", "", DisplayName = "surrogate pairs")]
+        [DataRow(Bitmap, BitmapHeight, 6, "\U0001F600A", "\U0001F600-", "A", "", DisplayName = "one surrogate pair per line")]
+        [DataRow(Bitmap, BitmapHeight, 120, "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "ABCDEFGHIJKLMNOPQRS-", "TUVWXYZ", "", DisplayName = "long lines")]
         [DataRow(Outline, OutlineHeight, 100, "HHHHHHH", "HHHH-", "HHH", "")]
         public void FieldBlockHyphenatesLongWords(string font, int height, int width, string text, string line1, string line2, string line3)
         {
@@ -151,6 +154,8 @@ namespace BinaryKits.Zpl.Viewer.UnitTest
         [TestMethod]
         [DataRow(Bitmap, 30, 10, "ABCDEFGHIJKL", "ABCDE", "FGHIJ", "KL")]
         [DataRow(Bitmap, 30, 10, "X ABCDEFG Y", "X", "ABCDE", "FG Y")]
+        [DataRow(Bitmap, 30, 10, "ABCD\U0001F600E\U0001F601FG", "ABCD\U0001F600", "E\U0001F601FG", "", DisplayName = "surrogate pairs")]
+        [DataRow(Bitmap, 6, 10, "\U0001F600AB", "\U0001F600", "A", "B", DisplayName = "one character per line")]
         [DataRow(Outline, 100, 50, "HHHHHHH", "HHHHH", "HH", "")]
         public void TextBlockSplitsLongWordsWithoutHyphen(string font, int width, int secondLine, string text, string line1, string line2, string line3)
         {

@@ -98,40 +98,29 @@ namespace BinaryKits.Zpl.Viewer.BitmapFonts
             ArgumentNullException.ThrowIfNull(metrics);
             ArgumentNullException.ThrowIfNull(paint);
 
-            float left = Snap(x);
-            float top = Snap(y);
-            float pixelWidth = SnapDimension(metrics.ExpansionX);
-            float pixelHeight = SnapDimension(metrics.ExpansionY);
-            int drawWidth = Math.Min(glyph.Width, metrics.MatrixWidth);
-            int drawHeight = Math.Min(glyph.Height, metrics.MatrixHeight);
-
-            for (int row = 0; row < drawHeight; row++)
+            SKPath path = glyph.Path;
+            if (path.IsEmpty)
             {
-                for (int column = 0; column < drawWidth; column++)
-                {
-                    if (!glyph.IsSet(column, row))
-                    {
-                        continue;
-                    }
+                return;
+            }
 
-                    this.canvas.DrawRect(
-                        left + column * pixelWidth,
-                        top + row * pixelHeight,
-                        pixelWidth,
-                        pixelHeight,
-                        paint);
+            using (new SKAutoCanvasRestore(this.canvas))
+            {
+                this.canvas.Translate(Snap(x), Snap(y));
+                this.canvas.Scale(metrics.ExpansionX, metrics.ExpansionY);
+
+                if (glyph.Width > metrics.MatrixWidth || glyph.Height > metrics.MatrixHeight)
+                {
+                    this.canvas.ClipRect(new SKRect(0, 0, metrics.MatrixWidth, metrics.MatrixHeight));
                 }
+
+                this.canvas.DrawPath(path, paint);
             }
         }
 
         private static float Snap(float value)
         {
             return MathF.Round(value);
-        }
-
-        private static float SnapDimension(float value)
-        {
-            return Math.Max(1, MathF.Round(value));
         }
     }
 }

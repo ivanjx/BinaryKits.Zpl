@@ -77,7 +77,7 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
 
                 BitMatrix result = writer.encode(content, BarcodeFormat.DATA_MATRIX, 0, 0, encodingOptions.Hints);
 
-                using SKBitmap resizedImage = BitMatrixToSKBitmap(result, dataMatrix.Height);
+                using BarcodeImage resizedImage = BarcodeImage.FromMatrix(result, dataMatrix.Height, dataMatrix.Height);
                 this.DrawBarcode(resizedImage, x, y, resizedImage.Width, resizedImage.Height, dataMatrix.FieldOrigin != null, dataMatrix.FieldOrientation);
 
                 return this.CalculateNextDefaultPosition(x, y, resizedImage.Width, resizedImage.Height, dataMatrix.FieldOrigin != null, dataMatrix.FieldOrientation, currentPosition);

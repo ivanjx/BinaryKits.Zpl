@@ -69,7 +69,7 @@ public class BarcodeMsiElementDrawer : BarcodeDrawerBase
         int narrow = msi.ModuleWidth;
         int wide = (int)Math.Floor(msi.WideBarToNarrowBarWidthRatio * narrow);
         result = AdjustWidths(result, wide, narrow);
-        using SKBitmap resizedImage = BoolArrayToSKBitmap(result, msi.Height);
+        using BarcodeImage resizedImage = BarcodeImage.FromModules(result, msi.Height);
         this.DrawBarcode(resizedImage, x, y, resizedImage.Width, resizedImage.Height, msi.FieldOrigin != null, msi.FieldOrientation);
 
         if (msi.PrintInterpretationLine)

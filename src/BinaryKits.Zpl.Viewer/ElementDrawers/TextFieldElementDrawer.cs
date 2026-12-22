@@ -10,6 +10,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Text;
 
 namespace BinaryKits.Zpl.Viewer.ElementDrawers
 {
@@ -125,7 +126,8 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                     }
                 }
 
-                float totalWidth = skFont.MeasureShapedText(displayText, characterGap, out SKRect textBounds);
+                ShapedText shapedText = skFont.ShapeText(displayText, characterGap);
+                float totalWidth = shapedText.Width;
 
                 FieldJustification fieldJustification = textField.FieldOrigin != null ?
                     textField.FieldOrigin.FieldJustification :
@@ -175,12 +177,12 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                     }
                     else
                     {
-                        this.skCanvas.DrawShapedTextSafe(displayText, x + textOffsetX, y, SKTextAlign.Left, skFont, skPaint, characterGap);
+                        shapedText.Draw(this.skCanvas, x + textOffsetX, y, SKTextAlign.Left, skPaint);
                     }
 
                     // Update the next default field position after rendering
                     float advance = fieldDirection == FieldDirection.Vertical ? boxWidth : totalWidth;
-                    return this.CalculateNextDefaultPosition(x, y, advance, textBounds.Height, false, textField.Font.FieldOrientation, currentPosition);
+                    return this.CalculateNextDefaultPosition(x, y, advance, cellHeight, false, textField.Font.FieldOrientation, currentPosition);
                 }
             }
 
@@ -484,6 +486,11 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
 
         private static bool IsRightToLeft(string text)
         {
+            if (Ascii.IsValid(text))
+            {
+                return false;
+            }
+
             using HarfBuzzSharp.Buffer buffer = new();
             buffer.AddUtf16(text);
             buffer.GuessSegmentProperties();

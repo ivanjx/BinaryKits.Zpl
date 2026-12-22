@@ -82,7 +82,7 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                 int narrow = barcode.ModuleWidth;
                 int wide = (int)Math.Floor(barcode.WideBarToNarrowBarWidthRatio * narrow);
                 result = AdjustWidths(result, wide, narrow);
-                using SKBitmap resizedImage = BoolArrayToSKBitmap(result, barcode.Height);
+                using BarcodeImage resizedImage = BarcodeImage.FromModules(result, barcode.Height);
                 this.DrawBarcode(resizedImage, x, y, resizedImage.Width, resizedImage.Height, barcode.FieldOrigin != null, barcode.FieldOrientation);
 
                 if (barcode.PrintInterpretationLine)
