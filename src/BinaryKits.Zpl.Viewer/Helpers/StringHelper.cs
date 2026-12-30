@@ -109,13 +109,18 @@ namespace BinaryKits.Zpl.Viewer.Helpers
         /// <returns>Text with hex escapes replaced with their char equivalents.</returns>
         public static string ReplaceHexEscapes(this string text, char hexIndicator, InternationalFont internationalFont)
         {
+            return text.ReplaceHexEscapes(hexIndicator, GetCharset(internationalFont));
+        }
+
+        /// <inheritdoc cref="ReplaceHexEscapes(string, char, InternationalFont)"/>
+        internal static string ReplaceHexEscapes(this string text, char hexIndicator, Encoding charset)
+        {
             // Every character set keeps ASCII; other characters may be replaced by it
             if (!text.Contains(hexIndicator) && Ascii.IsValid(text))
             {
                 return text;
             }
 
-            Encoding charset = GetCharset(internationalFont);
             byte[] bytes = new byte[charset.GetMaxByteCount(text.Length)];
             int length = 0;
             int plainStart = 0;

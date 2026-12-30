@@ -47,7 +47,15 @@ namespace BinaryKits.Zpl.Viewer
             new TextBlockElementDrawer(),
             new BarcodeAnsiCodabarElementDrawer(),
             new BarcodeMsiElementDrawer(),
-            new BarcodeLogmarsElementDrawer()
+            new BarcodeLogmarsElementDrawer(),
+            new BarcodeStandard2of5ElementDrawer(),
+            new BarcodePlesseyElementDrawer(),
+            new BarcodePostalElementDrawer(),
+            new BarcodeDataBarElementDrawer(),
+            new BarcodeMicroPdf417ElementDrawer(),
+            new BarcodeCodablockElementDrawer(),
+            new Barcode49ElementDrawer(),
+            new BarcodeTlc39ElementDrawer()
         ];
 
         /// <summary>

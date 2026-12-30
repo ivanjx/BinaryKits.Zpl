@@ -1,6 +1,9 @@
+using BinaryKits.Zpl.Viewer.Symologies;
+
 using SkiaSharp;
 
 using System;
+using System.Linq;
 using System.Runtime.InteropServices;
 
 namespace BinaryKits.Zpl.Viewer.ElementDrawers
@@ -15,6 +18,9 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
 
         private readonly SKImage image;
 
+        // Height in dots of each pixel row, null when all have the same
+        private readonly int[] rowHeights;
+
         /// <summary>
         /// Width in dots
         /// </summary>
@@ -25,11 +31,12 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
         /// </summary>
         public int Height { get; }
 
-        private BarcodeImage(uint[] pixels, int columns, int rows, int width, int height)
+        private BarcodeImage(uint[] pixels, int columns, int rows, int width, int height, int[] rowHeights = null)
         {
             SKImageInfo info = new(columns, rows);
 
             this.image = SKImage.FromPixelCopy(info, MemoryMarshal.AsBytes<uint>(pixels));
+            this.rowHeights = rowHeights;
             this.Width = width;
             this.Height = height;
         }
@@ -80,20 +87,19 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
             int rows = modules.Length;
             ThrowIfEmpty(columns * moduleWidth, rows * moduleHeight);
 
-            uint[] pixels = new uint[columns * rows];
-            for (int row = 0; row < rows; row++)
-            {
-                Span<uint> pixelRow = pixels.AsSpan(row * columns, columns);
-                for (int column = 0; column < columns; column++)
-                {
-                    if (modules[row][column])
-                    {
-                        pixelRow[column] = Black;
-                    }
-                }
-            }
+            return new BarcodeImage(GetPixels(modules), columns, rows, columns * moduleWidth, rows * moduleHeight);
+        }
 
-            return new BarcodeImage(pixels, columns, rows, columns * moduleWidth, rows * moduleHeight);
+        /// <summary>
+        /// Creates a barcode whose rows can have different heights
+        /// </summary>
+        public static BarcodeImage FromRows(StackedSymbol symbol)
+        {
+            int width = symbol.Rows[0].Length;
+            int height = symbol.RowHeights.Sum();
+            ThrowIfEmpty(width, height);
+
+            return new BarcodeImage(GetPixels(symbol.Rows), width, symbol.Rows.Length, width, height, symbol.RowHeights);
         }
 
         /// <summary>
@@ -101,12 +107,48 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
         /// </summary>
         public void Draw(SKCanvas canvas, float x, float y)
         {
-            canvas.DrawImage(this.image, SKRect.Create(x, y, this.Width, this.Height), new SKSamplingOptions(SKFilterMode.Nearest));
+            SKSamplingOptions sampling = new(SKFilterMode.Nearest);
+
+            if (this.rowHeights == null)
+            {
+                canvas.DrawImage(this.image, SKRect.Create(x, y, this.Width, this.Height), sampling);
+                return;
+            }
+
+            for (int row = 0; row < this.rowHeights.Length; row++)
+            {
+                canvas.DrawImage(
+                    this.image,
+                    SKRect.Create(0, row, this.image.Width, 1),
+                    SKRect.Create(x, y, this.Width, this.rowHeights[row]),
+                    sampling);
+                y += this.rowHeights[row];
+            }
         }
 
         public void Dispose()
         {
             this.image.Dispose();
+        }
+
+        private static uint[] GetPixels(bool[][] rows)
+        {
+            int columns = rows[0].Length;
+            uint[] pixels = new uint[columns * rows.Length];
+
+            for (int row = 0; row < rows.Length; row++)
+            {
+                Span<uint> pixelRow = pixels.AsSpan(row * columns, columns);
+                for (int column = 0; column < columns; column++)
+                {
+                    if (rows[row][column])
+                    {
+                        pixelRow[column] = Black;
+                    }
+                }
+            }
+
+            return pixels;
         }
 
         private static void ThrowIfEmpty(int width, int height)

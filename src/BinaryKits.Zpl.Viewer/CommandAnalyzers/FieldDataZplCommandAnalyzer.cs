@@ -139,6 +139,38 @@ namespace BinaryKits.Zpl.Viewer.CommandAnalyzers
                 {
                     return new ZplBarcodeLogmars(text, x, y, logmars.Height, moduleWidth, wideBarToNarrowBarWidthRatio, logmars.FieldOrientation, logmars.PrintInterpretationLineAboveCode, hexadecimalIndicator, bottomToTop);
                 }
+                else if (virtualPrinter.NextElementFieldData is Standard2of5BarcodeFieldData standard2of5)
+                {
+                    return new ZplBarcodeStandard2of5(text, x, y, standard2of5.Height, moduleWidth, wideBarToNarrowBarWidthRatio, standard2of5.FieldOrientation, hexadecimalIndicator, standard2of5.PrintInterpretationLine, standard2of5.PrintInterpretationLineAboveCode, bottomToTop, useDefaultPosition);
+                }
+                else if (virtualPrinter.NextElementFieldData is PlesseyBarcodeFieldData plessey)
+                {
+                    return new ZplBarcodePlessey(text, x, y, plessey.Height, moduleWidth, wideBarToNarrowBarWidthRatio, plessey.FieldOrientation, hexadecimalIndicator, plessey.PrintInterpretationLine, plessey.PrintInterpretationLineAboveCode, plessey.PrintCheckDigit, bottomToTop, useDefaultPosition);
+                }
+                else if (virtualPrinter.NextElementFieldData is PostalBarcodeFieldData postal)
+                {
+                    return new ZplBarcodePostal(text, x, y, postal.Height, moduleWidth, wideBarToNarrowBarWidthRatio, postal.FieldOrientation, hexadecimalIndicator, postal.PrintInterpretationLine, postal.PrintInterpretationLineAboveCode, postal.Type, bottomToTop, useDefaultPosition);
+                }
+                else if (virtualPrinter.NextElementFieldData is DataBarBarcodeFieldData dataBar)
+                {
+                    return new ZplBarcodeDataBar(text, x, y, dataBar.Type, dataBar.Magnification, dataBar.SeparatorHeight, dataBar.Height, dataBar.Segments, dataBar.FieldOrientation, hexadecimalIndicator, bottomToTop, useDefaultPosition);
+                }
+                else if (virtualPrinter.NextElementFieldData is MicroPdf417BarcodeFieldData microPdf417)
+                {
+                    return new ZplBarcodeMicroPdf417(text, x, y, microPdf417.Height, moduleWidth, microPdf417.Mode, microPdf417.FieldOrientation, hexadecimalIndicator, bottomToTop, useDefaultPosition);
+                }
+                else if (virtualPrinter.NextElementFieldData is CodablockBarcodeFieldData codablock)
+                {
+                    return new ZplBarcodeCodablock(text, x, y, codablock.Height, moduleWidth, wideBarToNarrowBarWidthRatio, codablock.FieldOrientation, hexadecimalIndicator, codablock.CheckDigits, codablock.Columns, codablock.Rows, codablock.Mode, bottomToTop, useDefaultPosition);
+                }
+                else if (virtualPrinter.NextElementFieldData is Code49BarcodeFieldData code49)
+                {
+                    return new ZplBarcode49(text, x, y, code49.Height, moduleWidth, wideBarToNarrowBarWidthRatio, code49.FieldOrientation, hexadecimalIndicator, code49.PrintInterpretationLine, code49.PrintInterpretationLineAboveCode, code49.Mode, bottomToTop, useDefaultPosition);
+                }
+                else if (virtualPrinter.NextElementFieldData is Tlc39BarcodeFieldData tlc39)
+                {
+                    return new ZplBarcodeTlc39(text, x, y, tlc39.ModuleWidth, tlc39.WideBarToNarrowBarWidthRatio, tlc39.Height, tlc39.MicroPdfModuleWidth, tlc39.MicroPdfRowHeight, tlc39.FieldOrientation, hexadecimalIndicator, bottomToTop, useDefaultPosition);
+                }
             }
 
             ZplFont font = this.GetFontFromVirtualPrinter(virtualPrinter);

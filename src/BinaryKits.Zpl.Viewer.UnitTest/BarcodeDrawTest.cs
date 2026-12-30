@@ -26,19 +26,32 @@ namespace BinaryKits.Zpl.Viewer.UnitTest
         {
             ["ansi-codabar"] = "^BY2,3^BK{0},N,60,Y,N,A,B^FD123^FS",
             ["aztec"] = "^BO{0},4^FDHELLO AZTEC^FS",
+            ["codablock-a"] = "^BY1,3^BB{0},12,Y,5,2,A^FDABCD4^FS",
+            ["codablock-f"] = "^BY2^BB{0},8,Y,4,3,F^FDABCD1234^FS",
             ["code11"] = "^BY2,3^B1{0},N,60,Y,N^FD123-45^FS",
             ["code39"] = "^BY2,3^B3{0},N,60,Y,N^FDAB1^FS",
+            ["code49"] = "^BY2^B4{0},10,B,A^FDCODE 49^FS",
             ["code93"] = "^BY2^BA{0},60,Y,N^FDAB1^FS",
             ["code128"] = "^BY2^BC{0},60,Y,N,N^FDABC123^FS",
+            ["databar"] = "^BR{0},1,2^FD0950110153001^FS",
+            ["databar-expanded-stacked"] = "^BR{0},6,2,1,,4^FD0109501101530010392^FS",
             ["datamatrix"] = "^BX{0},5,200^FDHELLO DATA^FS",
             ["ean8"] = "^BY2^B8{0},60,Y,N^FD1234567^FS",
             ["ean13"] = "^BY2^BE{0},60,Y,N^FD123456789012^FS",
+            ["gs1-composite"] = "^BR{0},11,1,1,40^FD0109501101530010|10ABC123^FS",
             ["industrial-2of5"] = "^BY2,3^BI{0},60,Y,N^FD123^FS",
+            ["intelligent-mail"] = "^BY1^BZ{0},40,Y,N,3^FD01234567094987654321^FS",
             ["interleaved-2of5"] = "^BY2,3^B2{0},60,Y,N,N^FD123456^FS",
             ["logmars"] = "^BY2,3^BL{0},60,N^FDAB1^FS",
+            ["micropdf417"] = "^BY2^BF{0},6,8^FDHELLO MICRO^FS",
             ["msi"] = "^BY2,3^BM{0},B,60,Y,N^FD1234^FS",
             ["pdf417"] = "^BY2^B7{0},6,2,2^FDHELLO PDF^FS",
+            ["planet"] = "^BY1^B5{0},40,Y,N^FD12345678901^FS",
+            ["plessey"] = "^BY2,3^BP{0},Y,60,Y,N^FD1A^FS",
+            ["postnet"] = "^BY2^BZ{0},40,Y,N^FD12345^FS",
             ["qrcode"] = "^BQ{0},2,4^FDQA,HELLO QR^FS",
+            ["standard-2of5"] = "^BY2,3^BJ{0},60,Y,N^FD1234^FS",
+            ["tlc39"] = "^BT{0},1,2,40,1,4^FD123456,ABC123^FS",
             ["upc-a"] = "^BY2^BU{0},60,Y,N,Y^FD12345678901^FS",
             ["upc-e"] = "^BY2^B9{0},60,Y,N,Y^FD1230000045^FS",
             ["upc-extension"] = "^BY2^BS{0},60,Y,Y^FD12345^FS"
@@ -110,6 +123,177 @@ namespace BinaryKits.Zpl.Viewer.UnitTest
             }
 
             GoldenImage.AssertMatches(name, png);
+        }
+
+        /// <summary>
+        /// Every type and mode of the commands with stacked symbols, in two columns
+        /// </summary>
+        [TestMethod]
+        [DataRow("barcode-databar-types",
+            "^BRN,1,2^FD0950110153001^FS",
+            "^BRN,2,2^FD0950110153001^FS",
+            "^BRN,3,2^FD0950110153001^FS",
+            "^BRN,4,2,2^FD0950110153001^FS",
+            "^BRN,5,2^FD0950110153001^FS",
+            "^BRN,6,2^FH^FD010950110153001010ABC_1D21XYZ^FS",
+            "^BRN,7,2^FD12345678901^FS",
+            "^BRN,8,2^FD1230000045^FS",
+            "^BRN,9,2^FD123456789012^FS",
+            "^BRN,10,2^FD1234567^FS",
+            "^BRN,11,2,1,40^FD0109501101530010|10ABC123^FS",
+            "^BRN,12,1,1,40^FD0109501101530010|10ABC123^FS",
+            "^BRN,1,2^FD0950110153001|10ABC123^FS",
+            "^BRN,9,2^FD123456789012|10ABC123^FS")]
+        [DataRow("barcode-postal-types",
+            "^BZN,40,Y,N,0^FD123456789^FS",
+            "^BZN,40,Y,Y,0^FD12345678901^FS",
+            "^BZN,40,N,N,1^FD12345678901^FS",
+            "^BZN,40,Y,N,3^FD0123456709498765432101234567891^FS")]
+        [DataRow("barcode-codablock-modes",
+            "^BBN,10,Y,,,A^FDABCD^FS",
+            "^BBN,10,N,5,,A^FDABCD4567^FS",
+            "^BBN,10,Y,5,3,A^FDABCD4^FS",
+            "^BBN,10,Y,6,4,F^FDCODABLOCK F 1234567890^FS",
+            "^BBN,10^FDCODABLOCK^FS",
+            "^BBN,10,Y,8,2,E^FD0109501101530010^FS",
+            "^BBN,10,Y,8,2,F^FH^FD_8010ABC_8021X^FS")]
+        [DataRow("barcode-code49-modes",
+            "^B4N,10,N,A^FDCODE 49^FS",
+            "^B4N,10,A,A^FD123456789^FS",
+            "^B4N,10,B,0^FDCODE 49^FS",
+            "^B4N,10,B,2^FD12345^FS")]
+        public void StackedModesMatchGoldenImage(string name, params string[] barcodes)
+        {
+            string zpl = string.Concat(barcodes.Select((barcode, i) => $"^FO{40 + i % 2 * 640},{40 + i / 2 * 220}^BY2,3{barcode}"));
+            byte[] png = Render(zpl, width: 160, height: (barcodes.Length + 1) / 2 * 27.5);
+            HashSet<(int X, int Y)> ink = Common.DecodeInk(png);
+
+            // Data that cannot be encoded draws nothing
+            for (int i = 0; i < barcodes.Length; i++)
+            {
+                Assert.IsTrue(ink.Any(o => o.X / 640 == i % 2 && o.Y / 220 == i / 2), barcodes[i]);
+            }
+
+            GoldenImage.AssertMatches(name, png);
+        }
+
+        /// <summary>
+        /// Sizes that the command does not have
+        /// </summary>
+        [TestMethod]
+        [DataRow(6, "2", "2,2,40,2,4")]
+        [DataRow(8, "2", "2,2,40,2,4")]
+        [DataRow(12, "3", "2,2,60,2,4")]
+        [DataRow(24, "6", "4,2,120,4,8")]
+        public void DefaultSizesDependOnThePrintDensity(int dpmm, string dataBarMagnification, string tlc39Sizes)
+        {
+            CollectionAssert.AreEqual(
+                Render($"^FO40,40^BRN,1,{dataBarMagnification}^FD0950110153001^FS", dpmm: dpmm),
+                Render("^FO40,40^BRN^FD0950110153001^FS", dpmm: dpmm));
+            CollectionAssert.AreEqual(
+                Render($"^FO40,40^BTN,{tlc39Sizes}^FD123456,ABC123^FS", dpmm: dpmm),
+                Render("^FO40,40^BTN^FD123456,ABC123^FS", dpmm: dpmm));
+        }
+
+        [TestMethod]
+        public void PlanetCommandMatchesPostalCommand()
+        {
+            CollectionAssert.AreEqual(
+                Render("^FO40,40^BZN,40,Y,N,1^FD12345678901^FS"),
+                Render("^FO40,40^B5N,40,Y,N^FD12345678901^FS"));
+        }
+
+        [TestMethod]
+        [DataRow("^BJN,40^FD12A^FS")]
+        [DataRow("^BJN,40^FD^FS")]
+        [DataRow("^BPN,N,40^FD12G^FS")]
+        [DataRow("^BPN,N,40^FD^FS")]
+        [DataRow("^BZN,40,Y^FD1234^FS", DisplayName = "POSTNET with 4 digits")]
+        [DataRow("^BZN,40,Y,N,1^FD123^FS", DisplayName = "PLANET with 3 digits")]
+        [DataRow("^BZN,40,Y,N,3^FD1234567890^FS", DisplayName = "Intelligent Mail with 10 digits")]
+        [DataRow("^B5N,40,Y^FD1234567890A^FS")]
+        [DataRow("^B5N,40,Y^FD^FS")]
+        [DataRow("^BRN,1^FD12345678901234567^FS")]
+        [DataRow("^BRN,1^FDABC^FS")]
+        [DataRow("^BRN,6^FD(01)09501101530010^FS", DisplayName = "^BR with parentheses")]
+        [DataRow("^BRN,11^FD0109501101530010^FS", DisplayName = "^BR without its two-dimensional part")]
+        [DataRow("^BRN,1^FD^FS")]
+        [DataRow("^BFN,5,0^FDA TEXT THAT IS TOO LONG FOR THE SMALLEST SYMBOL^FS")]
+        [DataRow("^BFN,5,0^FD^FS")]
+        [DataRow("^BBN,8,Y,5,,A^FDabc^FS")]
+        [DataRow("^BBN,8,Y,2,2,F^FDABC^FS", DisplayName = "^BB with two columns")]
+        [DataRow("^BBN,8^FD^FS")]
+        [DataRow("^B4N,8,B^FH^FDA_82^FS")]
+        [DataRow("^B4N,8,B^FD^FS")]
+        [DataRow("^BTN^FD12345^FS")]
+        [DataRow("^BTN^FDABCDEF^FS")]
+        [DataRow("^BTN^FD^FS")]
+        public void InvalidDataDrawsNothing(string barcode)
+        {
+            // The label goes on after the field, from the same default position
+            const string before = "^FT20,300^BY2^BCN,60,N^FDABC^FS";
+            const string after = "^FT^BCN,60,N^FDABC^FS";
+
+            CollectionAssert.AreEqual(Render(before + after), Render($"{before}^FO40,40{barcode}{after}"));
+        }
+
+        [TestMethod]
+        [DataRow("^BJN,60^FD1234^FS")]
+        [DataRow("^BPN,N,60^FD1A^FS")]
+        [DataRow("^BZN,40^FD12345^FS")]
+        [DataRow("^B5N,40^FD12345678901^FS")]
+        [DataRow("^BRN,1^FD0950110153001^FS")]
+        [DataRow("^BFN,6,8^FDHELLO MICRO^FS")]
+        [DataRow("^BBN,8,Y,6,3,F^FDABCD1234^FS")]
+        [DataRow("^B4N,10,B^FDCODE 49^FS")]
+        [DataRow("^BTN^FD123456,ABC123^FS")]
+        public void DefaultPositionFollowsTheFieldBefore(string barcode)
+        {
+            // The last module of a Code 128 is a bar
+            const string before = "^FT20,300^BY2^BCN,60,N^FDABC^FS";
+            int x = Common.DecodeInk(Render(before)).Max(o => o.X) + 1;
+
+            CollectionAssert.AreEqual(Render($"{before}^FT{x},300{barcode}"), Render($"{before}^FT{barcode}"));
+            CollectionAssert.AreNotEqual(Render(before), Render($"{before}^FT{barcode}"));
+        }
+
+        [TestMethod]
+        [DataRow("^BJN,60^FD1234^FS", "^BJN,60^FH^FD_31234^FS")]
+        [DataRow("^BPN,N,60^FD1A^FS", "^BPN,N,60^FH^FD1_41^FS")]
+        [DataRow("^BZN,40,Y^FD12345^FS", "^BZN,40,Y^FH^FD_312345^FS")]
+        [DataRow("^B5N,40,Y^FD12345678901^FS", "^B5N,40,Y^FH^FD_312345678901^FS")]
+        [DataRow("^BRN,1^FD0950110153001^FS", "^BRN,1^FH^FD_30950110153001^FS")]
+        [DataRow("^BFN,6,8^FDHELLO^FS", "^BFN,6,8^FH^FD_48ELLO^FS")]
+        [DataRow("^BBN,8,Y,6,3,F^FDABCD1234^FS", "^BBN,8,Y,6,3,F^FH^FD_41BCD1234^FS")]
+        [DataRow("^B4N,10,B^FDCODE 49^FS", "^B4N,10,B^FH^FD_43ODE 49^FS")]
+        [DataRow("^BTN^FD123456,ABC123^FS", "^BTN^FH^FD_3123456_2CABC123^FS")]
+        public void HexEscapesAreDecoded(string plain, string escaped)
+        {
+            CollectionAssert.AreEqual(Render("^FO40,60" + plain), Render("^FO40,60" + escaped));
+        }
+
+        /// <summary>
+        /// The first row alone is 320000 dots high, an image of the symbol would need gigabytes.
+        /// </summary>
+        [TestMethod]
+        public void RowsCanBeHigherThanTheLabel()
+        {
+            HashSet<(int X, int Y)> ink = Common.DecodeInk(Render("^FO0,0^BY10^BBN,32000,Y,4,4,F^FDABCD1234^FS", width: 20, height: 20));
+
+            Assert.Contains((0, 159), ink);
+        }
+
+        /// <summary>
+        /// FNC1 is the byte 80 in every character set.
+        /// </summary>
+        [TestMethod]
+        public void CodablockFunctionCharactersDoNotDependOnTheCharacterSet()
+        {
+            const string barcode = "^FO40,40^BBN,8,Y,8,2,F^FH^FD_8010ABC_8021X^FS";
+            byte[] expected = Render(barcode);
+
+            Assert.IsNotEmpty(Common.DecodeInk(expected));
+            CollectionAssert.AreEqual(expected, Render("^CI28" + barcode));
         }
 
         /// <summary>
@@ -205,6 +389,21 @@ namespace BinaryKits.Zpl.Viewer.UnitTest
         [DataRow("^BY2^BUN,60,N^FD12345678901^FS", SymbolFormat.UpcA, "123456789012")]
         [DataRow("^BY2^B9N,60,N^FD1230000045^FS", SymbolFormat.UpcE, "01234531")]
         [DataRow("^BY2^B9N,60,N^FD0123456^FS", SymbolFormat.UpcE, "01234565", DisplayName = "UPC-E with short data")]
+        [DataRow("^BY2,3^BJN,60,N^FD123456^FS", SymbolFormat.Iata2Of5, "123456")]
+        [DataRow("^BY2,3^BPN,N,60,N^FD12AB^FS", SymbolFormat.Plessey, "12AB")]
+        [DataRow("^BY4^BZN,50^FD12345^FS", SymbolFormat.Postnet, "123455", DisplayName = "POSTNET with check digit")]
+        [DataRow("^BY2^B5N,50^FD12345678901^FS", SymbolFormat.Planet, "123456789014", DisplayName = "PLANET with check digit")]
+        [DataRow("^BY2^BZN,48,N,N,3^FD01234567094987654321^FS", SymbolFormat.UspsIntelligentMail, "01234567094987654321")]
+        [DataRow("^BRN,1,2^FD0950110153001^FS", SymbolFormat.Gs1DataBarOmnidirectional, "\u001d0950110153001")]
+        [DataRow("^BRN,3,2^FD0950110153001^FS", SymbolFormat.Gs1DataBarStacked, "\u001d0950110153001")]
+        [DataRow("^BRN,4,2^FD0950110153001^FS", SymbolFormat.Gs1DataBarStackedOmnidirectional, "\u001d0950110153001")]
+        [DataRow("^BRN,5,4^FD0950110153001^FS", SymbolFormat.Gs1DataBarLimited, "\u001d0950110153001")]
+        [DataRow("^BRN,6,1^FH^FD010950110153001010ABC_1D21XYZ^FS", SymbolFormat.Gs1DataBarExpanded, "\u001d010950110153001010ABC\u001d21XYZ")]
+        [DataRow("^BRN,6,2,1,,4^FD0109501101530010392^FS", SymbolFormat.Gs1DataBarExpandedStacked, "\u001d0109501101530010392")]
+        [DataRow("^BRN,9,2^FD123456789012^FS", SymbolFormat.Ean, "1234567890128", DisplayName = "EAN-13 of a ^BR")]
+        [DataRow("^BY2^BFN,6,8^FDHELLO MICRO^FS", SymbolFormat.MicroPdf417, "HELLO MICRO")]
+        [DataRow("^BY2^BBN,10,Y,6,3,F^FDABCD1234^FS", SymbolFormat.CodablockF, "ABCD1234")]
+        [DataRow("^BY2^B4N,10,N^FDCODE 49^FS", SymbolFormat.Code49, "CODE 49")]
         public void BarcodeIsReadable(string barcode, SymbolFormat format, string expected)
         {
             DrawerOptions options = Common.CreateFixedFontOptions();
@@ -237,6 +436,20 @@ namespace BinaryKits.Zpl.Viewer.UnitTest
         [DataRow("^BY2,3^BM{0},B,60,N^FD1234^FS")]
         [DataRow("^BY2^B7{0},6,2,2^FDHELLO PDF^FS")]
         [DataRow("^BY2^BS{0},60,N^FD12345^FS")]
+        [DataRow("^BY3,2.5^BJ{0},41,N^FD123^FS")]
+        [DataRow("^BY3,2.5^BP{0},N,41,N^FD1A^FS")]
+        [DataRow("^BY1^BZ{0},41^FD12345^FS")]
+        [DataRow("^BY1^BZ{0},41,N,N,3^FD01234567094987654321^FS")]
+        [DataRow("^BY1^B5{0},41^FD12345678901^FS")]
+        [DataRow("^BR{0},1,1^FD0950110153001^FS")]
+        [DataRow("^BR{0},4,3^FD0950110153001^FS")]
+        [DataRow("^BR{0},6,2,1,,4^FD0109501101530010392^FS")]
+        [DataRow("^BR{0},11,1,1,41^FD0109501101530010|10ABC123^FS")]
+        [DataRow("^BY1^BF{0},5,8^FDHELLO MICRO^FS")]
+        [DataRow("^BY1,3^BB{0},11,Y,5,2,A^FDABCD4^FS")]
+        [DataRow("^BY1^BB{0},9,Y,6,3,F^FDABCD1234^FS")]
+        [DataRow("^BY1^B4{0},9^FDCODE 49^FS")]
+        [DataRow("^BT{0},1,2,41,1,3^FD123456,ABC123^FS")]
         public void OrientationRotatesTheSymbol(string barcode)
         {
             HashSet<(int X, int Y)> normal = GetSymbol('N');

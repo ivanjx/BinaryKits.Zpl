@@ -13,6 +13,14 @@
 - [x] UPC Extension (^BS)
 - [x] Interleaved 2 of 5 (^B2)
 - [x] ANSI Codabar (^BK)
+- [x] Industrial 2 of 5 (^BI)
+- [x] Standard 2 of 5 (^BJ)
+- [x] LOGMARS (^BL)
+- [x] MSI (^BM)
+- [x] Plessey (^BP)
+- [x] POSTNET, PLANET and Intelligent Mail (^BZ)
+- [x] PLANET (^B5)
+- [x] GS1 DataBar and GS1 Composite (^BR)
 
 ### 2D Barcodes
 - [x] QR Code (^BQ)
@@ -20,21 +28,14 @@
 - [x] PDF417 (^B7)
 - [x] Aztec (^B0)
 - [x] MaxiCode (^BD)
+- [x] MicroPDF417 (^BF)
+- [x] CODABLOCK (^BB)
+- [x] Code 49 (^B4)
+- [x] TLC39 (^BT)
 
 ## Unsupported Barcode Formats
 
-### 1D Barcodes
-- [ ] Databar/RSS-14 (^BR)
-- [ ] POSTNET (^BB)
-- [ ] PLANET (^B8)
-- [ ] Composite (^BC)
-  - **Note:** Shares command with Code 128 - requires special handling
-
 ### 2D Barcodes
-- [ ] Micro PDF417 (^B7)
-  - ASCII data only
-  - Appears to be a subset of PDF417
-  - **Note:** Shares command with PDF417 - differentiated by mode parameter
 - [ ] Micro QR Code (^BQ)
   - Appears to be a subset of QR Code
   - **Note:** Shares command with QR Code - differentiated by model parameter

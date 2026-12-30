@@ -33,7 +33,7 @@ This library supports following elements:
 
 | Element | Informations |
 | ------------- | ------------- |
-| Barcode | ANSI Codabar, Code 39, Code 128, EAN-13, Interleaved 2 of 5 |
+| Barcode | ANSI Codabar, Code 39, Code 49, Code 128, CODABLOCK, EAN-13, GS1 DataBar, Interleaved 2 of 5, MicroPDF417, MSI, PLANET, Plessey, POSTNET and Intelligent Mail, Standard 2 of 5, TLC39 |
 | QR-Code | - |
 | Image | DownloadObjects, DownloadGraphics  |
 | Text | TextBlock, TextField, FieldBlock, SingleLineFieldBlock |

@@ -45,6 +45,22 @@ namespace BinaryKits.Zpl.Viewer.CommandAnalyzers
             return success;
         }
 
+        /// <summary>
+        /// Text of a parameter, empty when the command ends before it
+        /// </summary>
+        protected static string GetParameter(string[] zplDataParts, int index)
+        {
+            return index < zplDataParts.Length ? zplDataParts[index] : "";
+        }
+
+        /// <summary>
+        /// Number of a parameter, <c>null</c> when it is omitted. Values outside the range become the nearest number in it.
+        /// </summary>
+        protected static int? GetNumber(string[] zplDataParts, int index, int minimum, int maximum)
+        {
+            return TryParseNumber(GetParameter(zplDataParts, index), out int number) ? Math.Clamp(number, minimum, maximum) : null;
+        }
+
         protected FieldOrientation ConvertFieldOrientation(string fieldOrientation, VirtualPrinter virtualPrinter)
         {
             return fieldOrientation switch

@@ -74,6 +74,15 @@ namespace BinaryKits.Zpl.Viewer
             new AnsiCodabarBarcodeZplCommandAnalyzer(),
             new MsiBarcodeZplCommandAnalyzer(),
             new LogmarsZplCommandAnalyzer(),
+            new Standard2of5BarcodeZplCommandAnalyzer(),
+            new PlesseyBarcodeZplCommandAnalyzer(),
+            new PostalBarcodeZplCommandAnalyzer(),
+            new PlanetBarcodeZplCommandAnalyzer(),
+            new DataBarBarcodeZplCommandAnalyzer(),
+            new MicroPdf417BarcodeZplCommandAnalyzer(),
+            new CodablockBarcodeZplCommandAnalyzer(),
+            new Code49BarcodeZplCommandAnalyzer(),
+            new Tlc39BarcodeZplCommandAnalyzer(),
         ];
 
         private readonly VirtualPrinter virtualPrinter;
