@@ -21,7 +21,7 @@ The tests are reported as skipped while the variable is set. The images are draw
 ## Benchmarks
 Performance isn't stellar yet. We can use features in Visual Studio, but other tools might be more suitable like [BenchmarkDotNet](https://github.com/dotnet/BenchmarkDotNet).
 
-Note that a lot of time is spent inside 3rd party libraries like Skia, BarcodeLib and Zxing.net and Drawing.
+Note that a lot of time is spent inside 3rd party libraries like Skia, BarcodeLib and CodeGlyphX and Drawing.
 
 ## Todo
 - [ ] Linux compatibility

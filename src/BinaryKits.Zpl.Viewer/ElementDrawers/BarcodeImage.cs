@@ -3,8 +3,6 @@ using SkiaSharp;
 using System;
 using System.Runtime.InteropServices;
 
-using ZXing.Common;
-
 namespace BinaryKits.Zpl.Viewer.ElementDrawers
 {
     /// <summary>
@@ -73,14 +71,13 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
         /// <summary>
         /// Creates a two-dimensional barcode from its modules
         /// </summary>
-        /// <param name="matrix"></param>
+        /// <param name="modules">modules by row</param>
         /// <param name="moduleWidth">width of a module in dots</param>
         /// <param name="moduleHeight">height of a module in dots</param>
-        /// <param name="rowStep">matrix rows per module, for matrices with modules of several rows</param>
-        public static BarcodeImage FromMatrix(BitMatrix matrix, int moduleWidth, int moduleHeight, int rowStep = 1)
+        public static BarcodeImage FromMatrix(bool[][] modules, int moduleWidth, int moduleHeight)
         {
-            int columns = matrix.Width;
-            int rows = matrix.Height / rowStep;
+            int columns = modules[0].Length;
+            int rows = modules.Length;
             ThrowIfEmpty(columns * moduleWidth, rows * moduleHeight);
 
             uint[] pixels = new uint[columns * rows];
@@ -89,7 +86,7 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                 Span<uint> pixelRow = pixels.AsSpan(row * columns, columns);
                 for (int column = 0; column < columns; column++)
                 {
-                    if (matrix[column, row * rowStep])
+                    if (modules[row][column])
                     {
                         pixelRow[column] = Black;
                     }

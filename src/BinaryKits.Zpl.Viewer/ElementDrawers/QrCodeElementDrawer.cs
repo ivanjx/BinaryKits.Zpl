@@ -1,13 +1,9 @@
 ﻿using BinaryKits.Zpl.Label;
 using BinaryKits.Zpl.Label.Elements;
 using BinaryKits.Zpl.Viewer.Helpers;
+using BinaryKits.Zpl.Viewer.Symologies;
+
 using SkiaSharp;
-
-using System.Text.RegularExpressions;
-
-using ZXing;
-using ZXing.Common;
-using ZXing.QrCode;
 
 namespace BinaryKits.Zpl.Viewer.ElementDrawers
 {
@@ -16,8 +12,6 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
     /// </summary>
     public class QrCodeElementDrawer : BarcodeDrawerBase
     {
-        private static readonly Regex gs1Regex = new(@"^>;>8(.+)$", RegexOptions.Compiled);
-
         ///<inheritdoc/>
         public override bool CanDraw(ZplElementBase element)
         {
@@ -49,48 +43,17 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                     return currentPosition;
                 }
 
-                // support hand-rolled GS1
-                bool gs1Mode = false;
-
-                Match gs1Match = gs1Regex.Match(content);
-                if (gs1Match.Success)
-                {
-                    content = gs1Match.Groups[1].Value;
-                    gs1Mode = true;
-                }
-
                 int verticalQuietZone = qrcode.VerticalQuietZone;
 
-                QRCodeWriter writer = new();
-                QrCodeEncodingOptions encodingOptions = new()
-                {
-                    ErrorCorrection = ConvertErrorCorrection(qrcode.ErrorCorrectionLevel),
-                    QrMaskPattern = qrcode.MaskValue,
-                    CharacterSet = "UTF-8",
-                    Margin = 0,
-                    GS1Format = gs1Mode
-                };
-                BitMatrix result = writer.encode(content, BarcodeFormat.QR_CODE, 0, 0, encodingOptions.Hints);
+                bool[][] modules = QrCodeSymbology.Encode(content, qrcode.ErrorCorrectionLevel, qrcode.MaskValue);
 
-                using BarcodeImage resizedImage = BarcodeImage.FromMatrix(result, qrcode.MagnificationFactor, qrcode.MagnificationFactor);
+                using BarcodeImage resizedImage = BarcodeImage.FromMatrix(modules, qrcode.MagnificationFactor, qrcode.MagnificationFactor);
 
                 this.DrawBarcode(resizedImage, x, y + verticalQuietZone, resizedImage.Width, resizedImage.Height + 2 * verticalQuietZone, qrcode.FieldOrigin != null, qrcode.FieldOrientation);
                 return this.CalculateNextDefaultPosition(x, y, resizedImage.Width, resizedImage.Height + 2 * verticalQuietZone, qrcode.FieldOrigin != null, qrcode.FieldOrientation, currentPosition);
             }
 
             return currentPosition;
-        }
-
-        private static ZXing.QrCode.Internal.ErrorCorrectionLevel ConvertErrorCorrection(ErrorCorrectionLevel errorCorrectionLevel)
-        {
-            return errorCorrectionLevel switch
-            {
-                ErrorCorrectionLevel.UltraHighReliability => ZXing.QrCode.Internal.ErrorCorrectionLevel.H,
-                ErrorCorrectionLevel.HighReliability => ZXing.QrCode.Internal.ErrorCorrectionLevel.Q,
-                ErrorCorrectionLevel.Standard => ZXing.QrCode.Internal.ErrorCorrectionLevel.M,
-                ErrorCorrectionLevel.HighDensity => ZXing.QrCode.Internal.ErrorCorrectionLevel.L,
-                _ => ZXing.QrCode.Internal.ErrorCorrectionLevel.M
-            };
         }
     }
 }

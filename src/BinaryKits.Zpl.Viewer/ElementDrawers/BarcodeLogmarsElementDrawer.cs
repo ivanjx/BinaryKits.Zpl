@@ -1,9 +1,9 @@
 ﻿using BinaryKits.Zpl.Label;
 using BinaryKits.Zpl.Label.Elements;
 using BinaryKits.Zpl.Viewer.Helpers;
+using BinaryKits.Zpl.Viewer.Symologies;
 using SkiaSharp;
 using System;
-using ZXing.OneD;
 
 namespace BinaryKits.Zpl.Viewer.ElementDrawers;
 
@@ -57,8 +57,7 @@ public class BarcodeLogmarsElementDrawer : BarcodeDrawerBase
         content += mod43.Value;
         string interpretation = content;
 
-        Code39Writer writer = new();
-        bool[] result = writer.encode(content);
+        bool[] result = Code39Symbology.Encode(content);
         int narrow = barcode.ModuleWidth;
         int wide = (int)Math.Floor(barcode.WideBarToNarrowBarWidthRatio * narrow);
         result = AdjustWidths(result, wide, narrow);

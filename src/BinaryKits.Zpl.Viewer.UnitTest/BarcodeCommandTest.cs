@@ -2,6 +2,7 @@ using BinaryKits.Zpl.Label;
 using BinaryKits.Zpl.Label.Elements;
 using BinaryKits.Zpl.Viewer.ElementDrawers;
 using BinaryKits.Zpl.Viewer.Models;
+using BinaryKits.Zpl.Viewer.Symologies;
 
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -122,7 +123,7 @@ namespace BinaryKits.Zpl.Viewer.UnitTest
         [DataRow("a", true, "▯a8P▯", DisplayName = "extended character (shift d)")]
         public void Code93InterpretationShowsTheCheckDigits(string content, bool includeCheckDigits, string expected)
         {
-            Assert.AreEqual(expected, Barcode93ElementDrawer.BuildCode93Interpretation(content, includeCheckDigits));
+            Assert.AreEqual(expected, Code93Symbology.BuildInterpretation(content, includeCheckDigits));
         }
 
         private static T SingleElement<T>(string zpl) where T : ZplElementBase

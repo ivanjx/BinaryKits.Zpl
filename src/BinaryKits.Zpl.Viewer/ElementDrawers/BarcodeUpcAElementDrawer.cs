@@ -2,12 +2,11 @@ using BinaryKits.Zpl.Label;
 using BinaryKits.Zpl.Label.Elements;
 using BinaryKits.Zpl.Viewer.BitmapFonts;
 using BinaryKits.Zpl.Viewer.Helpers;
+using BinaryKits.Zpl.Viewer.Symologies;
 
 using SkiaSharp;
 
 using System;
-
-using ZXing.OneD;
 
 namespace BinaryKits.Zpl.Viewer.ElementDrawers
 {
@@ -72,8 +71,7 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                 }
 
 
-                EAN13Writer writer = new();
-                bool[] result = writer.encode(content.PadLeft(12, '0'));
+                bool[] result = EanUpcSymbology.EncodeUpcA(content);
                 using BarcodeImage resizedImage = BarcodeImage.FromModules(result, barcode.Height, barcode.ModuleWidth);
                 this.DrawBarcode(resizedImage, x, y, resizedImage.Width, resizedImage.Height, barcode.FieldOrigin != null, barcode.FieldOrientation);
 

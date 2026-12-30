@@ -1,11 +1,9 @@
 ﻿using BinaryKits.Zpl.Label;
 using BinaryKits.Zpl.Label.Elements;
 using BinaryKits.Zpl.Viewer.Helpers;
+using BinaryKits.Zpl.Viewer.Symologies;
 
 using SkiaSharp;
-
-using ZXing.Aztec;
-using ZXing.Common;
 
 namespace BinaryKits.Zpl.Viewer.ElementDrawers
 {
@@ -43,28 +41,8 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                     content = content.ReplaceHexEscapes(hexIndicator, internationalFont);
                 }
 
-                AztecWriter writer = new();
-                AztecEncodingOptions encodingOptions = new();
-                if (aztecBarcode.ErrorControl >= 1 && aztecBarcode.ErrorControl <= 99)
-                {
-                    encodingOptions.ErrorCorrection = aztecBarcode.ErrorControl;
-                }
-                else if (aztecBarcode.ErrorControl >= 101 && aztecBarcode.ErrorControl <= 104)
-                {
-                    encodingOptions.Layers = 100 - aztecBarcode.ErrorControl;
-                }
-                else if (aztecBarcode.ErrorControl >= 201 && aztecBarcode.ErrorControl <= 232)
-                {
-                    encodingOptions.Layers = aztecBarcode.ErrorControl - 200;
-                }
-                else if (aztecBarcode.ErrorControl == 300)
-                {
-                    encodingOptions.PureBarcode = true;
-                }
-
-                BitMatrix result = writer.encode(content, ZXing.BarcodeFormat.AZTEC, 0, 0, encodingOptions.Hints);
-
-                using BarcodeImage resizedImage = BarcodeImage.FromMatrix(result, aztecBarcode.MagnificationFactor, aztecBarcode.MagnificationFactor);
+                bool[][] modules = AztecSymbology.Encode(content, aztecBarcode.ErrorControl);
+                using BarcodeImage resizedImage = BarcodeImage.FromMatrix(modules, aztecBarcode.MagnificationFactor, aztecBarcode.MagnificationFactor);
                 this.DrawBarcode(resizedImage, x, y, resizedImage.Width, resizedImage.Height, aztecBarcode.FieldOrigin != null, aztecBarcode.FieldOrientation);
                 return this.CalculateNextDefaultPosition(x, y, resizedImage.Width, resizedImage.Height, aztecBarcode.FieldOrigin != null, aztecBarcode.FieldOrientation, currentPosition);
             }

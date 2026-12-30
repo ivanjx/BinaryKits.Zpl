@@ -16,6 +16,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\BinaryKits.Zpl.Viewer\BinaryKits.Zpl.Viewer.csproj" />
+    <ProjectReference Include="..\..\third_party\CodeGlyphX\CodeGlyphX\CodeGlyphX.csproj" />
   </ItemGroup>
 
   <ItemGroup>

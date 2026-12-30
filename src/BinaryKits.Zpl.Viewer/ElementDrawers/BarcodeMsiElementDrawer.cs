@@ -1,10 +1,10 @@
 ﻿using BinaryKits.Zpl.Label;
 using BinaryKits.Zpl.Label.Elements;
 using BinaryKits.Zpl.Viewer.Helpers;
+using BinaryKits.Zpl.Viewer.Symologies;
 using SkiaSharp;
 using System;
 using System.Linq;
-using ZXing.OneD;
 
 namespace BinaryKits.Zpl.Viewer.ElementDrawers;
 
@@ -64,8 +64,7 @@ public class BarcodeMsiElementDrawer : BarcodeDrawerBase
             interpretation += checkDigit;
         }
 
-        MSIWriter writer = new();
-        bool[] result = writer.encode(content);
+        bool[] result = MsiSymbology.Encode(content);
         int narrow = msi.ModuleWidth;
         int wide = (int)Math.Floor(msi.WideBarToNarrowBarWidthRatio * narrow);
         result = AdjustWidths(result, wide, narrow);

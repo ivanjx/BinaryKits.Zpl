@@ -1,14 +1,8 @@
 using BinaryKits.Zpl.Label;
 using BinaryKits.Zpl.Label.Elements;
 using BinaryKits.Zpl.Viewer.Helpers;
+using BinaryKits.Zpl.Viewer.Symologies;
 using SkiaSharp;
-
-using System.Text.RegularExpressions;
-
-using ZXing;
-using ZXing.Common;
-using ZXing.Datamatrix;
-using ZXing.Datamatrix.Encoder;
 
 namespace BinaryKits.Zpl.Viewer.ElementDrawers
 {
@@ -17,8 +11,6 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
     /// </summary>
     public class DataMatrixElementDrawer : BarcodeDrawerBase
     {
-        private static readonly Regex gs1Regex = new(@"^_1(.+)$", RegexOptions.Compiled);
-
         ///<inheritdoc/>
         public override bool CanDraw(ZplElementBase element)
         {
@@ -51,50 +43,15 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                     content = content.ReplaceHexEscapes(hexIndicator, internationalFont);
                 }
 
-                // support hand-rolled GS1
-                bool gs1Mode = false;
-                Match gs1Match = gs1Regex.Match(content);
-                if (gs1Match.Success)
-                {
-                    content = gs1Match.Groups[1].Value;
-                    gs1Mode = true;
-                }
+                bool[][] modules = DataMatrixSymbology.Encode(content, dataMatrix.AspectRatio, dataMatrix.Columns, dataMatrix.Rows);
 
-                DataMatrixWriter writer = new();
-                DatamatrixEncodingOptions encodingOptions = new()
-                {
-                    SymbolShape = ResolveSymbolShape(dataMatrix),
-                    CompactEncoding = gs1Mode,
-                    GS1Format = gs1Mode
-                };
-
-                if (dataMatrix.Columns.HasValue && dataMatrix.Rows.HasValue)
-                {
-                    Dimension exactSize = new(dataMatrix.Columns.Value, dataMatrix.Rows.Value);
-                    encodingOptions.MinSize = exactSize;
-                    encodingOptions.MaxSize = exactSize;
-                }
-
-                BitMatrix result = writer.encode(content, BarcodeFormat.DATA_MATRIX, 0, 0, encodingOptions.Hints);
-
-                using BarcodeImage resizedImage = BarcodeImage.FromMatrix(result, dataMatrix.Height, dataMatrix.Height);
+                using BarcodeImage resizedImage = BarcodeImage.FromMatrix(modules, dataMatrix.Height, dataMatrix.Height);
                 this.DrawBarcode(resizedImage, x, y, resizedImage.Width, resizedImage.Height, dataMatrix.FieldOrigin != null, dataMatrix.FieldOrientation);
 
                 return this.CalculateNextDefaultPosition(x, y, resizedImage.Width, resizedImage.Height, dataMatrix.FieldOrigin != null, dataMatrix.FieldOrientation, currentPosition);
             }
 
             return currentPosition;
-        }
-
-        private static SymbolShapeHint ResolveSymbolShape(ZplDataMatrix dataMatrix)
-        {
-            return dataMatrix.AspectRatio switch
-            {
-                1 => SymbolShapeHint.FORCE_SQUARE,
-                2 => SymbolShapeHint.FORCE_RECTANGLE,
-                _ when dataMatrix.Columns.HasValue && dataMatrix.Rows.HasValue && dataMatrix.Columns != dataMatrix.Rows => SymbolShapeHint.FORCE_RECTANGLE,
-                _ => SymbolShapeHint.FORCE_NONE
-            };
         }
     }
 }

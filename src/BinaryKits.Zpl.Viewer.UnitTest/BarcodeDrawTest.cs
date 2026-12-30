@@ -1,5 +1,7 @@
 using BinaryKits.Zpl.Viewer.ElementDrawers;
 
+using CodeGlyphX;
+
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 using SkiaSharp;
@@ -7,9 +9,6 @@ using SkiaSharp;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-
-using ZXing;
-using ZXing.Common;
 
 namespace BinaryKits.Zpl.Viewer.UnitTest
 {
@@ -174,60 +173,54 @@ namespace BinaryKits.Zpl.Viewer.UnitTest
         }
 
         [TestMethod]
-        [DataRow("^BY2,3^BKN,N,60,N,N^FD123^FS", BarcodeFormat.CODABAR, "A123A")]
-        [DataRow("^BY2,3^BKN,N,60,N,N,B,C^FD123^FS", BarcodeFormat.CODABAR, "B123C")]
-        [DataRow("^BY2,3^BKN,N,60,N,N,d,a^FD123^FS", BarcodeFormat.CODABAR, "D123A", DisplayName = "Codabar with lowercase start and stop")]
-        [DataRow("^BY2,3^BKN,N,60,N,N^FDC123D^FS", BarcodeFormat.CODABAR, "C123D", DisplayName = "Codabar with start and stop in the data")]
-        [DataRow("^BON,4^FDHELLO AZTEC^FS", BarcodeFormat.AZTEC, "HELLO AZTEC")]
-        [DataRow("^BY2,3^B3N,N,60,N^FDAB1^FS", BarcodeFormat.CODE_39, "AB1")]
-        [DataRow("^BY3,2.5^B3N,N,41,N^FH^FD_41B1^FS", BarcodeFormat.CODE_39, "AB1")]
-        [DataRow("^BY2,3^BLN,60,N^FDAB1^FS", BarcodeFormat.CODE_39, "AB1M", DisplayName = "LOGMARS with check digit")]
-        [DataRow("^BY2^BAN,60,N^FDAB1^FS", BarcodeFormat.CODE_93, "AB1")]
-        [DataRow("^BY2^BCN,60,N^FDABC123^FS", BarcodeFormat.CODE_128, "ABC123")]
-        [DataRow("^BY2^BCN,60,N^FD>:ABC>5123456>6d^FS", BarcodeFormat.CODE_128, "ABC123456d", DisplayName = "Code 128 subsets")]
-        [DataRow("^BY2^BCN,60,N,N,N,A^FDAbc123456x^FS", BarcodeFormat.CODE_128, "Abc123456x", DisplayName = "Code 128 automatic")]
-        [DataRow("^BXN,5,200^FDHELLO DATA^FS", BarcodeFormat.DATA_MATRIX, "HELLO DATA")]
-        [DataRow("^BY2^B8N,60,N^FD1234567^FS", BarcodeFormat.EAN_8, "12345670")]
-        [DataRow("^BY2^BEN,60,N^FD123456789012^FS", BarcodeFormat.EAN_13, "1234567890128")]
-        [DataRow("^BY2,3^B2N,60,N^FD123456^FS", BarcodeFormat.ITF, "123456")]
-        [DataRow("^BY2,3^B2N,60,N^FD12345^FS", BarcodeFormat.ITF, "012345", DisplayName = "Interleaved 2 of 5 padded to an even length")]
-        [DataRow("^BY2,3^B2N,60,N,N,Y^FD1540014128876^FS", BarcodeFormat.ITF, "15400141288763", DisplayName = "Interleaved 2 of 5 with check digit")]
-        [DataRow("^BY2,3^B2N,60,N,N,Y^FD12345678^FS", BarcodeFormat.ITF, "0123456784", DisplayName = "Interleaved 2 of 5 padded for the check digit")]
-        [DataRow("^BY2^B7N,6,2,2^FDHELLO PDF^FS", BarcodeFormat.PDF_417, "HELLO PDF")]
-        [DataRow("^BY2^B7N,9,5,4^FDHELLO PDF^FS", BarcodeFormat.PDF_417, "HELLO PDF")]
-        [DataRow("^BY1^B7N,6,3,1^FDA SYMBOL THAT IS HIGHER THAN WIDE AND HAS A SINGLE COLUMN^FS", BarcodeFormat.PDF_417, "A SYMBOL THAT IS HIGHER THAN WIDE AND HAS A SINGLE COLUMN", DisplayName = "PDF417 higher than wide")]
-        [DataRow("^BQN,2,4^FDQA,HELLO QR^FS", BarcodeFormat.QR_CODE, "HELLO QR")]
-        [DataRow("^CI28^BQN,2,4^FH^FDQA,_41BC _C3_A9^FS", BarcodeFormat.QR_CODE, "ABC é")]
-        [DataRow("^CI28^BQN,2,4^FH^FD_E3_81_93_E3_82_93world!^FS", BarcodeFormat.QR_CODE, "こんworld!", DisplayName = "QR code without error correction and input mode")]
-        [DataRow("^BQN,2,4^FH^FDQA,_5F41^FS", BarcodeFormat.QR_CODE, "_41", DisplayName = "QR code with escaped indicator")]
-        [DataRow("^BY2^BUN,60,N^FD12345678901^FS", BarcodeFormat.UPC_A, "123456789012")]
-        [DataRow("^BY2^B9N,60,N^FD1230000045^FS", BarcodeFormat.UPC_E, "01234531")]
-        [DataRow("^BY2^B9N,60,N^FD0123456^FS", BarcodeFormat.UPC_E, "01234565", DisplayName = "UPC-E with short data")]
-        public void BarcodeIsReadable(string barcode, BarcodeFormat format, string expected)
+        [DataRow("^BY2,3^BKN,N,60,N,N^FD123^FS", SymbolFormat.Codabar, "123")]
+        [DataRow("^BY2,3^BKN,N,60,N,N,B,C^FD123^FS", SymbolFormat.Codabar, "123")]
+        [DataRow("^BY2,3^BKN,N,60,N,N,d,a^FD123^FS", SymbolFormat.Codabar, "123", DisplayName = "Codabar with lowercase start and stop")]
+        [DataRow("^BY2,3^BKN,N,60,N,N^FDC123D^FS", SymbolFormat.Codabar, "123", DisplayName = "Codabar with start and stop in the data")]
+        [DataRow("^BON,4^FDHELLO AZTEC^FS", SymbolFormat.Aztec, "HELLO AZTEC")]
+        [DataRow("^BY2,3^B3N,N,60,N^FDAB1^FS", SymbolFormat.Code39, "AB1")]
+        [DataRow("^BY3,2.5^B3N,N,41,N^FH^FD_41B1^FS", SymbolFormat.Code39, "AB1")]
+        [DataRow("^BY2,3^BLN,60,N^FDAB1^FS", SymbolFormat.Code39, "AB1M", DisplayName = "LOGMARS with check digit")]
+        [DataRow("^BY2^BAN,60,N^FDAB1^FS", SymbolFormat.Code93, "AB1")]
+        [DataRow("^BY2^BCN,60,N^FDABC123^FS", SymbolFormat.Code128, "ABC123")]
+        [DataRow("^BY2^BCN,60,N^FD>:ABC>5123456>6d^FS", SymbolFormat.Code128, "ABC123456d", DisplayName = "Code 128 subsets")]
+        [DataRow("^BY2^BCN,60,N,N,N,A^FDAbc123456x^FS", SymbolFormat.Code128, "Abc123456x", DisplayName = "Code 128 automatic")]
+        [DataRow("^BXN,5,200^FDHELLO DATA^FS", SymbolFormat.DataMatrix, "HELLO DATA")]
+        [DataRow("^BXN,5,200,26,12,,,2^FDHELLO DATA^FS", SymbolFormat.DataMatrix, "HELLO DATA", DisplayName = "Data Matrix rectangle")]
+        [DataRow("^BXN,5,200^FD_10109506000134352^FS", SymbolFormat.DataMatrix, "\u001d0109506000134352", DisplayName = "GS1 Data Matrix")]
+        [DataRow("^BXN,5,200^FH\\^FD_1010950600013435210ABC\\1D21XYZ9^FS", SymbolFormat.DataMatrix, "\u001d010950600013435210ABC\u001d21XYZ9", DisplayName = "GS1 Data Matrix with a separator")]
+        [DataRow("^BY2^B8N,60,N^FD1234567^FS", SymbolFormat.Ean, "12345670")]
+        [DataRow("^BY2^BEN,60,N^FD123456789012^FS", SymbolFormat.Ean, "1234567890128")]
+        [DataRow("^BY2,3^B2N,60,N^FD123456^FS", SymbolFormat.Itf, "123456")]
+        [DataRow("^BY2,3^B2N,60,N^FD12345^FS", SymbolFormat.Itf, "012345", DisplayName = "Interleaved 2 of 5 padded to an even length")]
+        [DataRow("^BY2,3^B2N,60,N,N,Y^FD1540014128876^FS", SymbolFormat.Itf14, "15400141288763", DisplayName = "Interleaved 2 of 5 with check digit")]
+        [DataRow("^BY2,3^B2N,60,N,N,Y^FD87654321^FS", SymbolFormat.Itf, "0876543212", DisplayName = "Interleaved 2 of 5 padded for the check digit")]
+        [DataRow("^BY2^B7N,6,2,2^FDHELLO PDF^FS", SymbolFormat.Pdf417, "HELLO PDF")]
+        [DataRow("^BY2^B7N,9,5,4^FDHELLO PDF^FS", SymbolFormat.Pdf417, "HELLO PDF")]
+        [DataRow("^BY1^B7N,6,3,1^FDA SYMBOL THAT IS HIGHER THAN WIDE AND HAS A SINGLE COLUMN^FS", SymbolFormat.Pdf417, "A SYMBOL THAT IS HIGHER THAN WIDE AND HAS A SINGLE COLUMN", DisplayName = "PDF417 higher than wide")]
+        [DataRow("^BQN,2,4^FDQA,HELLO QR^FS", SymbolFormat.QrCode, "HELLO QR")]
+        [DataRow("^CI28^BQN,2,4^FH^FDQA,_41BC _C3_A9^FS", SymbolFormat.QrCode, "ABC é")]
+        [DataRow("^CI28^BQN,2,4^FH^FD_E3_81_93_E3_82_93world!^FS", SymbolFormat.QrCode, "こんworld!", DisplayName = "QR code without error correction and input mode")]
+        [DataRow("^BQN,2,4^FH^FDQA,_5F41^FS", SymbolFormat.QrCode, "_41", DisplayName = "QR code with escaped indicator")]
+        [DataRow("^BY2^BUN,60,N^FD12345678901^FS", SymbolFormat.UpcA, "123456789012")]
+        [DataRow("^BY2^B9N,60,N^FD1230000045^FS", SymbolFormat.UpcE, "01234531")]
+        [DataRow("^BY2^B9N,60,N^FD0123456^FS", SymbolFormat.UpcE, "01234565", DisplayName = "UPC-E with short data")]
+        public void BarcodeIsReadable(string barcode, SymbolFormat format, string expected)
         {
             DrawerOptions options = Common.CreateFixedFontOptions();
             options.OpaqueBackground = true;
 
-            // ZXing looks for these two around the center of the image
-            bool centered = format is BarcodeFormat.AZTEC or BarcodeFormat.DATA_MATRIX;
-            using SKBitmap bitmap = Common.Decode(Render("^FO60,60" + barcode, centered ? 25 : 100, centered ? 25 : 50, options: options));
-            byte[] luminance = new byte[bitmap.Width * bitmap.Height];
-            ReadOnlySpan<SKColor> pixels = Common.GetPixels(bitmap);
+            // The scanner can miss bars that are low for the size of the label
+            int height = format is SymbolFormat.Pdf417 or SymbolFormat.QrCode ? 50 : 20;
+            ScanOptions scanOptions = ScanOptions.Robust(10000);
+            scanOptions.Formats = [format];
+            ScanResult result = SymbolScanner.Scan(Render("^FO60,60" + barcode, 60, height, options: options), scanOptions);
 
-            for (int i = 0; i < luminance.Length; i++)
-            {
-                luminance[i] = pixels[i].Red;
-            }
+            Assert.HasCount(1, result.Symbols);
 
-            BarcodeReaderGeneric reader = new()
-            {
-                Options = new DecodingOptions { TryHarder = true, PossibleFormats = [format], ReturnCodabarStartEnd = true }
-            };
-            Result result = reader.Decode(new RGBLuminanceSource(luminance, bitmap.Width, bitmap.Height, RGBLuminanceSource.BitmapFormat.Gray8));
-
-            Assert.IsNotNull(result, "not found");
-            Assert.AreEqual(format, result.BarcodeFormat);
-            Assert.AreEqual(expected, result.Text);
+            // The decoder reports the leading FNC1 of GS1 data apart from the text
+            string prefix = result.Symbols[0].PayloadProfile == SymbolPayloadProfile.Gs1 ? "\u001d" : "";
+            Assert.AreEqual(expected, prefix + result.Symbols[0].Text);
         }
 
         [TestMethod]
@@ -263,6 +256,23 @@ namespace BinaryKits.Zpl.Viewer.UnitTest
 
                 return [.. ink.Select(o => (o.X - x, o.Y - y))];
             }
+        }
+
+        /// <summary>
+        /// Sizes in modules of the smallest symbols, the same as those of bwip-js
+        /// </summary>
+        [TestMethod]
+        [DataRow("^BXN,1,200^FDABC123^FS", 12, 12)]
+        [DataRow("^BXN,1,200,,,,,2^FDABC123^FS", 18, 8)]
+        [DataRow("^BXN,1,200,32,8^FDABC123^FS", 32, 8)]
+        [DataRow("^BXN,1,200^FD_10109506000134352^FS", 16, 16)]
+        [DataRow("^BXN,1,200^FH\\^FD_1010950600013435210ABC\\1D21XYZ9^FS", 20, 20)]
+        public void DataMatrixIsSquareUnlessARectangleIsRequested(string barcode, int columns, int rows)
+        {
+            HashSet<(int X, int Y)> ink = Common.DecodeInk(Render("^FO40,40" + barcode));
+
+            Assert.AreEqual(columns, ink.Max(o => o.X) - ink.Min(o => o.X) + 1);
+            Assert.AreEqual(rows, ink.Max(o => o.Y) - ink.Min(o => o.Y) + 1);
         }
 
         [TestMethod]

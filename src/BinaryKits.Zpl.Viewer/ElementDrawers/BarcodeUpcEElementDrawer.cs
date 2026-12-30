@@ -2,12 +2,11 @@ using BinaryKits.Zpl.Label;
 using BinaryKits.Zpl.Label.Elements;
 using BinaryKits.Zpl.Viewer.BitmapFonts;
 using BinaryKits.Zpl.Viewer.Helpers;
+using BinaryKits.Zpl.Viewer.Symologies;
 
 using SkiaSharp;
 
 using System;
-
-using ZXing.OneD;
 
 namespace BinaryKits.Zpl.Viewer.ElementDrawers
 {
@@ -100,7 +99,7 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
 
                 if (barcode.PrintCheckDigit)
                 {
-                    string expanded = UPCEReader.convertUPCEtoUPCA(content);
+                    string expanded = EanUpcSymbology.ExpandUpcE(content);
                     int checksum = 0;
                     for (int i = 0; i < 11; i++)
                     {
@@ -110,8 +109,7 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                     interpretation = string.Format("{0}{1}", interpretation, checksum % 10);
                 }
 
-                UPCEWriter writer = new();
-                bool[] result = writer.encode(content);
+                bool[] result = EanUpcSymbology.EncodeUpcE(content);
                 using BarcodeImage resizedImage = BarcodeImage.FromModules(result, barcode.Height, barcode.ModuleWidth);
                 this.DrawBarcode(resizedImage, x, y, resizedImage.Width, resizedImage.Height, barcode.FieldOrigin != null, barcode.FieldOrientation);
 
