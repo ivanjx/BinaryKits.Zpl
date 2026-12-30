@@ -1,0 +1,3 @@
+[submodule "third_party/CodeGlyphX"]
+	path = third_party/CodeGlyphX
+	url = https://github.com/ivanjx/CodeGlyphX.git
